@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "test": "09-html-to-pdf",
+  "date": "2026-12-30",
+  "timestamp_utc": "2026-12-30T15:58:23.082871+00:00",
+  "machine": {
+    "host": "lab-hp",
+    "os": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+    "kernel": "7.0.0-48-generic",
+    "arch": "x86_64",
+    "cpu_model": "Intel(R) Xeon(R) CPU E5-2623 v3 @ 3.00GHz",
+    "threads": 16,
+    "numa_nodes": 2,
+    "ram_gib": 92.3,
+    "git_commit": "5c19e72"
+  },
+  "toolchains": {
+    "blood": "blood 0.0.28 (#de7e0ab5, store vintage #b6a0044a)",
+    "clang": "clang version 23.1.7 (https://github.com/conda-forge/clangdev-feedstock cd9c8ad0adf2df63cc4dc1af6b42442fb303bcb6)",
+    "gcc": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+    "rustc": "rustc 1.94.1 (e408947bf 2026-03-25)",
+    "go": "go version go1.27.5 linux/amd64",
+    "hyperfine": "hyperfine 2.0.0",
+    "node": "v26.8.1",
+    "blood-browser": "blood-browser 0.1.13"
+  },
+  "docs": 30,
+  "bloodpdf_version": "bloodpdf 1.6.0",
+  "chromium_version": "Chrome/161.0.8219.4",
+  "verification": {
+    "total_docs": 30,
+    "bloodpdf_valid": 30,
+    "chrome_valid": 30,
+    "exact_page_count_matches": 30,
+    "mean_text_jaccard": 1.0,
+    "min_text_jaccard": 1.0
+  },
+  "entries": [
+    {
+      "name": "bloodpdf 1.6.0 (CLI per-doc)",
+      "wall_s": 0.283892218,
+      "per_doc_median_s": 0.008781099500000038,
+      "per_doc_mean_s": 0.009328895266666672,
+      "peak_tree_rss_kb": 5820,
+      "install_size_bytes": 3301488,
+      "total_pdf_bytes": 178879,
+      "avg_pdf_bytes": 5963,
+      "verified": true
+    },
+    {
+      "name": "Headless Chromium (Playwright page.pdf)",
+      "wall_s": 4.518115924,
+      "per_doc_median_s": 0.12230843049999998,
+      "per_doc_mean_s": 0.12392949496666675,
+      "peak_tree_rss_kb": 1377536,
+      "install_size_bytes": 304187483,
+      "total_pdf_bytes": 974450,
+      "avg_pdf_bytes": 32482,
+      "verified": true
+    }
+  ],
+  "notes": "30 deterministic local HTML/CSS documents (10 invoices, 8 reports with SVG charts & tables, 6 multi-page articles with embedded PNGs, 6 two-column resumes) rendered to A4 PDF. bloodpdf spawns a fresh process per document (30 cold starts); Headless Chromium keeps one browser process warm across all 30 documents via Playwright page.pdf(). Verification via pdfinfo + pdftotext: 30/30 exact page-count matches, mean extracted-text Jaccard similarity 1.0000 (min 1.0000)."
+}

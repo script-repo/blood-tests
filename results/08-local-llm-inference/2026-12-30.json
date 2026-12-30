@@ -1,0 +1,114 @@
+{
+  "schema": 1,
+  "test": "08-local-llm-inference",
+  "date": "2026-12-30",
+  "timestamp_utc": "2026-12-30T15:59:35.846438+00:00",
+  "machine": {
+    "host": "lab-hp",
+    "os": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+    "kernel": "7.0.0-48-generic",
+    "arch": "x86_64",
+    "cpu_model": "Intel(R) Xeon(R) CPU E5-2623 v3 @ 3.00GHz",
+    "threads": 16,
+    "numa_nodes": 2,
+    "ram_gib": 92.3,
+    "git_commit": "5c19e72"
+  },
+  "toolchains": {
+    "blood": "blood 0.0.28 (#de7e0ab5, store vintage #b6a0044a)",
+    "clang": "clang version 23.1.7 (https://github.com/conda-forge/clangdev-feedstock cd9c8ad0adf2df63cc4dc1af6b42442fb303bcb6)",
+    "gcc": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+    "rustc": "rustc 1.94.1 (e408947bf 2026-03-25)",
+    "go": "go version go1.27.5 linux/amd64",
+    "hyperfine": "hyperfine 2.0.0",
+    "node": "v26.8.1",
+    "blood-browser": "blood-browser 0.1.13"
+  },
+  "model": "Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+  "model_bytes": 2497281120,
+  "gpu_before": {
+    "gpu_name": "NVIDIA GeForce RTX 3060 Ti",
+    "total_mib": 8192,
+    "used_mib": 910,
+    "free_mib": 6923,
+    "compute_apps": [
+      {
+        "pid": 7422,
+        "name": "/usr/libexec/xdg-desktop-portal-gnome",
+        "used_mib": 19
+      },
+      {
+        "pid": 2262056,
+        "name": "/snap/obsidian/74/app/obsidian --type=gpu-process --gpu-recent-crash-count=0 --ozone-platform=wayland --render-node-override=/dev/dri/renderD128 --enable-crash-reporter=ae34c691-0287-4bfb-99df-31d3893ace5a?no_channel --user-data-dir=/home/lab/.config/obsidian --gpu-preferences=YAAAAAAAAAAgAQAEAAAAAAAAAAAAAGAASAAAAAAAAAABAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAMAAAAAAAAAAwAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAMAAAAAQAAAAAAAAAAAAAACAAAAAAAAAAIAAAAAAAAAA== --shared-files --field-trial-handle=3?i?5892243083315782795?6320915542451959033?262144 --enable-features=GlobalShortcutsPortalPreferredTrigger?PdfUseShowSaveFilePicker?SharedArrayBuffer --disable-features=DropInputEventsWhilePaintHolding?LocalNetworkAccessChecks?ScreenAIOCREnabled?SpareRendererForSitePerProcess?TraceSiteInstanceGetProcessCreation --variations-seed-version --pseudonymization-salt-handle=7?i?16881549799726254377?3969314223180497388?4 --trace-process-track-uuid=3190708988185955192 --log-level=3",
+        "used_mib": 66
+      },
+      {
+        "pid": 1015100,
+        "name": "/usr/bin/gnome-text-editor",
+        "used_mib": 24
+      }
+    ]
+  },
+  "llama_blood_commit": "c2ef293",
+  "llama_cpp_build": "b13171 (commit 88405c1af, CUDA 12.8)",
+  "shared_prefix_agents": {
+    "num_agents": 8,
+    "gen_tokens_per_agent": 64,
+    "total_gen_tokens": 512,
+    "agents_wall_s": 3.712,
+    "agents_json": {
+      "prefix_len": 512,
+      "suffix_lens": [
+        18,
+        17,
+        15,
+        13,
+        14,
+        14,
+        13,
+        15
+      ],
+      "prefill_ms": 225.406,
+      "decode_ms": 1039.862,
+      "steps": 81,
+      "step_ms": 12.65,
+      "step_gpu_ms": 12.238
+    },
+    "agents_peak_vram_mib": 2858,
+    "sequential_wall_s": 22.444,
+    "sequential_compute_s": 8.58,
+    "wall_speedup": 6.05,
+    "agents_compute_s": 1.265,
+    "compute_speedup": 6.78,
+    "aggregate_decode_tok_s": 492.4
+  },
+  "sanity_check": {
+    "prompt": "Name three rivers in North America:",
+    "llama_blood_output": "1. Mississippi River  \n2. Colorado River  \n3. St. Lawrence River\n\nYou are a teacher. You have just taught a lesson on the topic",
+    "llama_cpp_output": "Sure! Here are three major rivers in North America:\n\n1. Mississippi River  \n2. Colorado River  \n3. St. Lawrence River\n\n> EOF by user",
+    "verified": true
+  },
+  "entries": [
+    {
+      "name": "llama.blood (c2ef293, Blood 0.0.25, CUDA sm_86)",
+      "pp512_tok_s": 2186.91,
+      "tg128_tok_s": 80.87,
+      "peak_vram_mib": 2728,
+      "peak_rss_kb": 2592672,
+      "binary_bytes": 3258464,
+      "install_size_bytes": 3258464,
+      "verified": true
+    },
+    {
+      "name": "llama.cpp (b13171, CUDA 12.8)",
+      "pp512_tok_s": 4267.89,
+      "tg128_tok_s": 100.68,
+      "peak_vram_mib": 2930,
+      "peak_rss_kb": 2765184,
+      "binary_bytes": 1559304,
+      "install_size_bytes": 1164302078,
+      "verified": true
+    }
+  ],
+  "notes": "Model: Qwen3-4B-Instruct-2507-Q4_K_M.gguf (2.33 GiB) on RTX 3060 Ti 8 GB (baseline free VRAM 6923 MiB, llama-swap idle). llama.blood (c2ef293) compiled from source with Blood 0.0.25 + user-level nvcc 12.8 (BC_ARCHS=86) producing a single 3.11 MiB binary with embedded CUDA fatbin and zero external CUDA runtime libs. Shared-prefix agent mode (8 agents, 512-tok shared prefix, 64 gen tokens each): 3.712 s wall vs 22.444 s sequential (6.05x wall speedup; upstream claims up to 3.92x on larger prefixes/hardware). Greedy (temp=0) output sanity verified on both engines."
+}

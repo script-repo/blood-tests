@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "test": "07-html-to-video",
+  "date": "2026-12-30",
+  "timestamp_utc": "2026-12-30T15:53:41.352149+00:00",
+  "machine": {
+    "host": "lab-hp",
+    "os": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+    "kernel": "7.0.0-48-generic",
+    "arch": "x86_64",
+    "cpu_model": "Intel(R) Xeon(R) CPU E5-2623 v3 @ 3.00GHz",
+    "threads": 16,
+    "numa_nodes": 2,
+    "ram_gib": 92.3,
+    "git_commit": "5c19e72"
+  },
+  "toolchains": {
+    "blood": "blood 0.0.28 (#de7e0ab5, store vintage #b6a0044a)",
+    "clang": "clang version 23.1.7 (https://github.com/conda-forge/clangdev-feedstock cd9c8ad0adf2df63cc4dc1af6b42442fb303bcb6)",
+    "gcc": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+    "rustc": "rustc 1.94.1 (e408947bf 2026-03-25)",
+    "go": "go version go1.27.5 linux/amd64",
+    "hyperfine": "hyperfine 2.0.0",
+    "node": "v26.8.1",
+    "blood-browser": "blood-browser 0.1.13"
+  },
+  "spec": "10 s, 1920x1080, 30 fps (300 frames), H.264 MP4",
+  "bloodmotion_version": "bloodmotion 0.5.0",
+  "remotion_version": "@remotion/cli 4.0.552",
+  "frame_5s_comparison": {
+    "ssim": 0.888773,
+    "psnr_db": 17.661258
+  },
+  "entries": [
+    {
+      "name": "bloodmotion 0.5.0 (no browser)",
+      "wall_s": 4.749505968999999,
+      "fps_effective": 63.2,
+      "peak_tree_rss_kb": 2146364,
+      "install_size_bytes": 142005972,
+      "output_bytes": 1651086,
+      "frames": 300,
+      "duration_s": 10,
+      "verified": true
+    },
+    {
+      "name": "Remotion (@remotion/cli 4.0.552 + Chromium)",
+      "wall_s": 84.690650488,
+      "fps_effective": 3.5,
+      "peak_tree_rss_kb": 4487040,
+      "install_size_bytes": 954693094,
+      "output_bytes": 1297216,
+      "frames": 300,
+      "duration_s": 10,
+      "verified": true
+    }
+  ],
+  "notes": "Identical 10 s 1080p30 composition (gradient, text, 4 animated metric bars, rotating inline SVG emblem, progress bar). bloodmotion ran with --no-cache -q standard -f 30 (no browser); Remotion ran with --codec=h264 using Playwright Chrome for Testing. Both outputs validated via ffprobe (300 frames, 10.000 s, 1920x1080, h264). Frame at t=5.0 s comparison: SSIM=0.888773, PSNR=17.661258 dB. License note: bloodmotion is Apache-2.0; Remotion is free for individuals and small teams (commercial license for larger companies)."
+}

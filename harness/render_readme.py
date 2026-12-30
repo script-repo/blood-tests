@@ -108,12 +108,91 @@ def render_06_browser(d):
     return "\n".join(lines)
 
 
+
+def render_07_video(d):
+    sim = d.get("frame_5s_comparison") or {}
+    lines = [
+        f"### Test 7: HTML/CSS Motion to Video ({d.get('spec', '10 s 1080p30 MP4')})",
+        "",
+        f"_Measured {d['date']} on `{d['machine']['host']}` · `{d.get('bloodmotion_version', 'bloodmotion')}` vs Remotion `{d.get('remotion_version', '?')}` · t=5.0 s SSIM `{sim.get('ssim', '?')}` · commit `{d['machine']['git_commit']}`_",
+        "",
+        "| Renderer | Wall Time | Effective FPS | Peak Tree RSS | Install Size | Output MP4 | Verified |",
+        "|---|---:|---:|---:|---:|---:|:---:|",
+    ]
+    for row in d["entries"]:
+        ver = "PASS" if row["verified"] else "FAIL"
+        lines.append(
+            f"| **{row['name']}** | {fmt_time(row['wall_s'])} | {row['fps_effective']:.1f} fps | {fmt_rss_kb(row['peak_tree_rss_kb'])} | {fmt_bytes(row['install_size_bytes'])} | {fmt_bytes(row['output_bytes'])} | {ver} |"
+        )
+    if d.get("notes"):
+        lines.append("")
+        lines.append(f"_{d['notes']}_")
+    return chr(10).join(lines)
+
+
+def render_08_llm(d):
+    gpu = d.get("gpu_before") or {}
+    ag = d.get("shared_prefix_agents") or {}
+    lines = [
+        f"### Test 8: Local LLM Inference (`{d.get('model', 'Qwen3-4B Q4_K_M')}` on {gpu.get('gpu_name', 'RTX 3060 Ti')})",
+        "",
+        f"_Measured {d['date']} on `{d['machine']['host']}` · baseline free VRAM `{gpu.get('free_mib', '?')} MiB / {gpu.get('total_mib', '?')} MiB` (`llama-swap` idle) · commit `{d['machine']['git_commit']}`_",
+        "",
+        "| Engine | Prefill (`pp512`) | Decode (`tg128`) | Peak VRAM | Peak Host RSS | Binary / Full Install | Verified |",
+        "|---|---:|---:|---:|---:|---:|:---:|",
+    ]
+    for row in d["entries"]:
+        ver = "PASS" if row["verified"] else "FAIL"
+        size_str = f"{fmt_bytes(row['binary_bytes'])}"
+        if row.get("install_size_bytes") and row["install_size_bytes"] != row["binary_bytes"]:
+            size_str += f" ({fmt_bytes(row['install_size_bytes'])} w/ CUDA libs)"
+        lines.append(
+            f"| **{row['name']}** | {row['pp512_tok_s']:.1f} tok/s | {row['tg128_tok_s']:.2f} tok/s | {row['peak_vram_mib']} MiB | {fmt_rss_kb(row['peak_rss_kb'])} | {size_str} | {ver} |"
+        )
+    if ag:
+        lines.append("")
+        lines.append(
+            f"**Shared-prefix 8-agent mode (`blood_cpp agents`, 512-tok shared prefix, 64 gen tokens x 8 = 512 tok):** "
+            f"{ag.get('agents_compute_s', '?')} s compute ({ag.get('aggregate_decode_tok_s', '?')} aggregate decode tok/s) vs "
+            f"{ag.get('sequential_compute_s', '?')} s sequential (**{ag.get('compute_speedup', '?')}x compute speedup**; "
+            f"{ag.get('agents_wall_s', '?')} s vs {ag.get('sequential_wall_s', '?')} s wall = **{ag.get('wall_speedup', '?')}x wall speedup**)."
+        )
+    if d.get("notes"):
+        lines.append("")
+        lines.append(f"_{d['notes']}_")
+    return chr(10).join(lines)
+
+
+def render_09_pdf(d):
+    v = d.get("verification") or {}
+    lines = [
+        f"### Test 9: HTML/CSS to PDF ({d.get('docs', 30)} local documents)",
+        "",
+        f"_Measured {d['date']} on `{d['machine']['host']}` · `{d.get('bloodpdf_version', 'bloodpdf')}` vs Playwright `{d.get('chromium_version', 'Chromium')}` · `{v.get('exact_page_count_matches', '?')}/{v.get('total_docs', '?')}` page matches, `{v.get('mean_text_jaccard', '?')}` text Jaccard · commit `{d['machine']['git_commit']}`_",
+        "",
+        "| Engine | Total Wall Time | Per-Doc Median | Peak Tree RSS | Install Size | Avg PDF Size | Verified |",
+        "|---|---:|---:|---:|---:|---:|:---:|",
+    ]
+    for row in d["entries"]:
+        ver = "PASS" if row["verified"] else "FAIL"
+        lines.append(
+            f"| **{row['name']}** | {fmt_time(row['wall_s'])} | {fmt_time(row['per_doc_median_s'])} | {fmt_rss_kb(row['peak_tree_rss_kb'])} | {fmt_bytes(row['install_size_bytes'])} | {fmt_bytes(row['avg_pdf_bytes'])} | {ver} |"
+        )
+    if d.get("notes"):
+        lines.append("")
+        lines.append(f"_{d['notes']}_")
+    return chr(10).join(lines)
+
+
 def main():
     sections = []
     for test_id, fn in [
         ("01-1brc", render_01_1brc),
         ("02-hello-coldstart", render_02_hello),
         ("06-headless-browser", render_06_browser),
+        ("07-html-to-video", render_07_video),
+        ("08-local-llm-inference", render_08_llm),
+        ("09-html-to-pdf", render_09_pdf),
     ]:
         d = latest_json(RESULTS_DIR / test_id)
         if d:

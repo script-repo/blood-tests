@@ -25,3 +25,10 @@ __pycache__/
 *.pyc
 
 !tests/01-1brc/expected_1b.out
+
+# Benchmark coordination lock
+.bench.lock
+**/target/
+**/node_modules/
+!tests/07-html-to-video/samples/*.png
+!tests/09-html-to-pdf/samples/*.png

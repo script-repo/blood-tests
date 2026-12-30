@@ -1,0 +1,25 @@
+# Generated benchmark data (1BRC is ~13 GB)
+data/
+measurements*.txt
+*.out
+*.png
+*.pdf
+
+# Build outputs
+build/
+**/build/
+target/
+*.o
+*.a
+*.so
+*.dylib
+*.exe
+.blood/
+blood-cache/
+node_modules/
+
+# OS / editor
+.DS_Store
+*.swp
+__pycache__/
+*.pyc

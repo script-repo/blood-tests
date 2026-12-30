@@ -4,6 +4,11 @@ Reproducible benchmarks ("blood tests") comparing the [Blood](https://github.com
 
 > **Pre-alpha caveat:** Blood is a fast-moving pre-alpha language (breaking changes land almost daily). Every number in this repository is stamped with the exact compiler version, flags, hardware, kernel, and git commit in `results/<test>/<date>.json`. Only numbers actually measured on our hardware are published here; any upstream claims are explicitly labeled as claims.
 
+## Results report and video
+
+- [Results report (PDF, 15 pages)](report/blood-tests-results_v001_20261230.pdf), rendered with bloodpdf
+- [Results video (MP4, 4:33)](report/blood-tests-results_v002_16x9_1080p30_20261230.mp4), rendered with bloodmotion
+
 ## Hardware & Environment
 
 - **Host:** `lab-hp` (Ubuntu 26.04, Linux x86_64)

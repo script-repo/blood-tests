@@ -1,0 +1,112 @@
+{
+  "schema": 1,
+  "test": "01-1brc",
+  "date": "2026-12-30",
+  "timestamp_utc": "2026-12-30T14:10:12.236414+00:00",
+  "machine": {
+    "host": "lab-hp",
+    "os": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+    "kernel": "7.0.0-48-generic",
+    "arch": "x86_64",
+    "cpu_model": "Intel(R) Xeon(R) CPU E5-2623 v3 @ 3.00GHz",
+    "threads": 16,
+    "numa_nodes": 2,
+    "ram_gib": 92.3,
+    "git_commit": "6cc2f8c"
+  },
+  "toolchains": {
+    "blood": "blood 0.0.28 (#de7e0ab5, store vintage #b6a0044a)",
+    "clang": "clang version 23.1.7 (https://github.com/conda-forge/clangdev-feedstock cd9c8ad0adf2df63cc4dc1af6b42442fb303bcb6)",
+    "gcc": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+    "rustc": "rustc 1.94.1 (e408947bf 2026-03-25)",
+    "go": "go version go1.27.5 linux/amd64",
+    "hyperfine": "hyperfine 2.0.0",
+    "node": "v26.8.1",
+    "blood-browser": "blood-browser 0.1.13"
+  },
+  "rows": 1000000000,
+  "rows_label": "1,000,000,000 rows (~13 GB)",
+  "entries": [
+    {
+      "name": "Blood (upstream SIMD)",
+      "flags": "BLOOD_CPU=x86-64-v3 blood build brc.main --release --lto=thin",
+      "verified": true,
+      "time": {
+        "mean_s": 1.9930474774,
+        "stddev_s": 0.029246415740596613,
+        "median_s": 1.9910283830000002,
+        "min_s": 1.9654809110000002,
+        "max_s": 2.041634511,
+        "runs": 5,
+        "warmup": 1
+      },
+      "peak_rss_kb": 561368,
+      "binary": {
+        "unstripped_bytes": 509816,
+        "stripped_bytes": 509552
+      },
+      "loc": 1270
+    },
+    {
+      "name": "C (upstream AVX2)",
+      "flags": "gcc -O3 -march=x86-64-v3 -flto -pthread",
+      "verified": true,
+      "time": {
+        "mean_s": 2.5452794412000004,
+        "stddev_s": 0.09731098950596544,
+        "median_s": 2.53031562,
+        "min_s": 2.4536315330000003,
+        "max_s": 2.672869574,
+        "runs": 5,
+        "warmup": 1
+      },
+      "peak_rss_kb": 13489776,
+      "binary": {
+        "unstripped_bytes": 25256,
+        "stripped_bytes": 22656
+      },
+      "loc": 411
+    },
+    {
+      "name": "Rust (upstream AVX2)",
+      "flags": "rustc -C opt-level=3 -C lto=thin -C codegen-units=1 -C target-cpu=x86-64-v3 -C panic=abort",
+      "verified": true,
+      "time": {
+        "mean_s": 2.4773202461999997,
+        "stddev_s": 0.0768805901274819,
+        "median_s": 2.436769466,
+        "min_s": 2.398706142,
+        "max_s": 2.578370385,
+        "runs": 5,
+        "warmup": 1
+      },
+      "peak_rss_kb": 13490124,
+      "binary": {
+        "unstripped_bytes": 2145496,
+        "stripped_bytes": 395936
+      },
+      "loc": 443
+    },
+    {
+      "name": "Go (idiomatic mmap)",
+      "flags": "go build -ldflags='-s -w'",
+      "verified": true,
+      "time": {
+        "mean_s": 4.845673989400001,
+        "stddev_s": 0.09533450737003044,
+        "median_s": 4.833021592,
+        "min_s": 4.739404569,
+        "max_s": 4.9758913,
+        "runs": 5,
+        "warmup": 1
+      },
+      "peak_rss_kb": 13486972,
+      "binary": {
+        "unstripped_bytes": 1654944,
+        "stripped_bytes": 1655384
+      },
+      "loc": 255
+    }
+  ],
+  "notes": "16 threads (2 NUMA nodes, unpinned), warm page cache, 1 warmup + 5 hyperfine runs. Blood/C/Rust are upstream SIMD entries from anomalyco/blood v0.0.28; Go is an idiomatic mmap+goroutine implementation without SIMD assembly. Peak RSS note: C, Rust, and Go mmap the entire 12.85 GiB file at once (counted in process VmRSS), whereas Blood maps reusable 32 MiB sliding windows. All 4 outputs verified byte-identical to expected_1b.out (sha256=136eeb99f5bc)."
+}

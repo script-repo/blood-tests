@@ -107,14 +107,38 @@ async function runCrawl(browser, tag) {
 }
 
 async function benchChromium() {
-  const browser = await chromium.launch({ headless: true });
-  const proc = browser.process();
-  const version = browser.version();
-  const sampler = startRssSampler(proc.pid);
-  const { elapsedS, extracted } = await runCrawl(browser, "chromium");
-  const peakRssKb = sampler.stop();
-  await browser.close();
-  return { version, elapsedS, peakRssKb, extracted };
+  const cdpPort = 19223;
+  // Prefer chromium-headless-shell if present, else chromium.executablePath()
+  let exe = chromium.executablePath();
+  const cacheDir = path.join(process.env.HOME, ".cache/ms-playwright");
+  try {
+    const shells = fs.readdirSync(cacheDir).filter((d) => d.startsWith("chromium_headless_shell-")).sort();
+    if (shells.length) {
+      const cand = path.join(cacheDir, shells[shells.length - 1], "chrome-headless-shell-linux64", "chrome-headless-shell");
+      if (fs.existsSync(cand)) exe = cand;
+    }
+  } catch {}
+  const child = spawn(exe, ["--remote-debugging-port=" + cdpPort, "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"], {
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let stderr = "";
+  child.stderr.on("data", (d) => (stderr += d.toString()));
+  const sampler = startRssSampler(child.pid);
+  try {
+    await waitForPort("http://127.0.0.1:" + cdpPort + "/json/version", 15000);
+    const verResp = await (await fetch("http://127.0.0.1:" + cdpPort + "/json/version")).json();
+    const version = verResp.Browser || "chromium-headless-shell";
+    const browser = await chromium.connectOverCDP("http://127.0.0.1:" + cdpPort);
+    const { elapsedS, extracted } = await runCrawl(browser, "chromium");
+    const peakRssKb = sampler.stop();
+    await browser.close();
+    child.kill("SIGTERM");
+    return { version, elapsedS, peakRssKb, extracted };
+  } catch (err) {
+    sampler.stop();
+    child.kill("SIGKILL");
+    throw new Error("Chromium CDP failed: " + err.message + "\nstderr: " + stderr);
+  }
 }
 
 async function benchBloodBrowser() {

@@ -12,9 +12,9 @@ WARMUP="${BRC_WARMUP:-1}"
 mkdir -p "$BUILD_DIR" "$DATA_DIR"
 
 echo "=== Building 01-1brc ==="
-clang -O3 -march=x86-64-v3 -pthread "$TEST_DIR/gen_1brc.c" -lm -o "$BUILD_DIR/gen_1brc"
-(cd "$TEST_DIR" && BLOOD_CPU=x86-64-v3 blood build --release --lto=thin -o "$BUILD_DIR/blood_1brc")
-clang -O3 -march=x86-64-v3 -flto -pthread "$TEST_DIR/c_1brc.c" -lm -o "$BUILD_DIR/c_1brc"
+gcc -O3 -march=x86-64-v3 -pthread "$TEST_DIR/gen_1brc.c" -lm -o "$BUILD_DIR/gen_1brc"
+(cd "$TEST_DIR" && BLOOD_CPU=x86-64-v3 blood build brc.main --release --lto=thin -o "$BUILD_DIR/blood_1brc")
+gcc -O3 -march=x86-64-v3 -flto -pthread "$TEST_DIR/c_1brc.c" -lm -o "$BUILD_DIR/c_1brc"
 rustc -C opt-level=3 -C lto=thin -C codegen-units=1 -C target-cpu=x86-64-v3 -C panic=abort "$TEST_DIR/rust_1brc.rs" -o "$BUILD_DIR/rust_1brc"
 (cd "$TEST_DIR" && go build -ldflags="-s -w" -o "$BUILD_DIR/go_1brc" go_1brc.go)
 
@@ -45,8 +45,8 @@ expected_bytes = expected_path.read_bytes() if (rows == 1000000000 and expected_
 ref_bytes = expected_bytes
 
 specs = [
-    ("Blood (upstream SIMD)", build_dir / "blood_1brc", [test_dir / "blood_1brc.blood"], "BLOOD_CPU=x86-64-v3 blood build --release --lto=thin"),
-    ("C (upstream AVX2)", build_dir / "c_1brc", [test_dir / "c_1brc.c"], "clang -O3 -march=x86-64-v3 -flto -pthread"),
+    ("Blood (upstream SIMD)", build_dir / "blood_1brc", [test_dir / "blood_1brc.blood"], "BLOOD_CPU=x86-64-v3 blood build brc.main --release --lto=thin"),
+    ("C (upstream AVX2)", build_dir / "c_1brc", [test_dir / "c_1brc.c"], "gcc -O3 -march=x86-64-v3 -flto -pthread"),
     ("Rust (upstream AVX2)", build_dir / "rust_1brc", [test_dir / "rust_1brc.rs"], "rustc -C opt-level=3 -C lto=thin -C codegen-units=1 -C target-cpu=x86-64-v3 -C panic=abort"),
     ("Go (idiomatic mmap)", build_dir / "go_1brc", [test_dir / "go_1brc.go"], "go build -ldflags='-s -w'"),
 ]

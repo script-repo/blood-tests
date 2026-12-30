@@ -14,7 +14,43 @@ Reproducible benchmarks ("blood tests") comparing the [Blood](https://github.com
 ## Measured Results
 
 <!-- results:begin -->
-_No measured results generated yet. Run the test scripts and `python3 harness/render_readme.py`._
+### Test 1: One Billion Row Challenge (1BRC) — 1,000,000,000 rows (~13 GB)
+
+_Measured 2026-12-30 on `lab-hp` (Intel(R) Xeon(R) CPU E5-2623 v3 @ 3.00GHz, 16 threads, 2 NUMA nodes) · Blood `blood 0.0.28 (#de7e0ab5, store vintage #b6a0044a)` · commit `6cc2f8c`_
+
+| Implementation | Median Time | Mean ± σ | Peak RSS | Binary (stripped) | LOC | Verified |
+|---|---:|---:|---:|---:|---:|:---:|
+| **Blood (upstream SIMD)** | 1.991 s | 1.993 s ± 29.2 ms | 548.2 MiB | 497.6 KiB | 1270 | PASS |
+| **C (upstream AVX2)** | 2.530 s | 2.545 s ± 97.3 ms | 13173.6 MiB | 22.1 KiB | 411 | PASS |
+| **Rust (upstream AVX2)** | 2.437 s | 2.477 s ± 76.9 ms | 13173.9 MiB | 386.7 KiB | 443 | PASS |
+| **Go (idiomatic mmap)** | 4.833 s | 4.846 s ± 95.3 ms | 13170.9 MiB | 1.58 MiB | 255 | PASS |
+
+_16 threads (2 NUMA nodes, unpinned), warm page cache, 1 warmup + 5 hyperfine runs. Blood/C/Rust are upstream SIMD entries from anomalyco/blood v0.0.28; Go is an idiomatic mmap+goroutine implementation without SIMD assembly. Peak RSS note: C, Rust, and Go mmap the entire 12.85 GiB file at once (counted in process VmRSS), whereas Blood maps reusable 32 MiB sliding windows. All 4 outputs verified byte-identical to expected_1b.out (sha256=136eeb99f5bc)._
+
+### Test 2: Hello World & Cold Start
+
+_Measured 2026-12-30 on `lab-hp` · Blood `blood 0.0.28 (#de7e0ab5, store vintage #b6a0044a)` · commit `6cc2f8c`_
+
+| Implementation | Median Cold Start | Mean ± σ | Peak RSS | Binary (stripped) | Binary (unstripped) | LOC | Verified |
+|---|---:|---:|---:|---:|---:|---:|:---:|
+| **Blood** | 0.97 ms | 1.03 ms ± 0.21 ms | 1.7 MiB | 96.6 KiB | 96.8 KiB | 4 | PASS |
+| **C (dynamic, gcc)** | 0.85 ms | 0.90 ms ± 0.20 ms | 1.4 MiB | 14.1 KiB | 15.6 KiB | 5 | PASS |
+| **C (static, gcc)** | 0.56 ms | 0.60 ms ± 0.15 ms | 592 KiB | 718.3 KiB | 797.6 KiB | 5 | PASS |
+| **Rust** | 1.20 ms | 1.25 ms ± 0.28 ms | 2.2 MiB | 334.8 KiB | 1.83 MiB | 5 | PASS |
+| **Go** | 1.85 ms | 1.88 ms ± 0.19 ms | 2.0 MiB | 1.25 MiB | 1.25 MiB | 5 | PASS |
+
+_hyperfine -N (no shell), 10 warmups, 200 runs; peak RSS is median of 5 runs under /usr/bin/time -v._
+
+### Test 6: Headless Browser Crawl (250 local JS-rendered pages + 5 screenshots)
+
+_Measured 2026-12-30 on `lab-hp` · `blood-browser` `blood-browser 0.1.13` vs Playwright `Chromium HeadlessChrome/161.0.8219.4 (playwright chromium-headless-shell)` · commit `6cc2f8c`_
+
+| Browser | Wall Time | Pages/sec | Peak Tree RSS | Install Size | Text Parity |
+|---|---:|---:|---:|---:|:---:|
+| **blood-browser (Playwright CDP)** | 24.946 s | 10.0 | 115.2 MiB | 27.23 MiB | 250/250 |
+| **Headless Chromium (Playwright)** | 59.467 s | 4.2 | 863.6 MiB | 290.10 MiB | reference |
+
+_Same Playwright script driving both browsers over CDP against a local 127.0.0.1 HTTP server (250 HTML+JS pages, waiting for JS DOM mutation, extracting title/text/links + 5 PNG screenshots). Peak RSS sums VmRSS across the entire process tree sampled every 25 ms._
 <!-- results:end -->
 
 ## Fairness Rules

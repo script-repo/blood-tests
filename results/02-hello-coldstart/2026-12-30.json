@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "test": "02-hello-coldstart",
+  "date": "2026-12-30",
+  "timestamp_utc": "2026-12-30T14:05:13.386967+00:00",
+  "machine": {
+    "host": "lab-hp",
+    "os": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+    "kernel": "7.0.0-48-generic",
+    "arch": "x86_64",
+    "cpu_model": "Intel(R) Xeon(R) CPU E5-2623 v3 @ 3.00GHz",
+    "threads": 16,
+    "numa_nodes": 2,
+    "ram_gib": 92.3,
+    "git_commit": "6cc2f8c"
+  },
+  "toolchains": {
+    "blood": "blood 0.0.28 (#de7e0ab5, store vintage #b6a0044a)",
+    "clang": "clang version 23.1.7 (https://github.com/conda-forge/clangdev-feedstock cd9c8ad0adf2df63cc4dc1af6b42442fb303bcb6)",
+    "gcc": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+    "rustc": "rustc 1.94.1 (e408947bf 2026-03-25)",
+    "go": "go version go1.27.5 linux/amd64",
+    "hyperfine": "hyperfine 2.0.0",
+    "node": "v26.8.1",
+    "blood-browser": "blood-browser 0.1.13"
+  },
+  "entries": [
+    {
+      "name": "Blood",
+      "flags": "BLOOD_CPU=x86-64-v3 blood build --release --lto=thin",
+      "verified": true,
+      "time": {
+        "mean_s": 0.001029680665,
+        "stddev_s": 0.00021189875517244305,
+        "median_s": 0.0009741820000000001,
+        "min_s": 0.0006765450000000001,
+        "max_s": 0.001725888,
+        "runs": 200,
+        "warmup": 10
+      },
+      "peak_rss_kb": 1712,
+      "binary": {
+        "unstripped_bytes": 99128,
+        "stripped_bytes": 98872
+      },
+      "loc": 4
+    },
+    {
+      "name": "C (dynamic, gcc)",
+      "flags": "gcc -O3 -march=x86-64-v3 -flto",
+      "verified": true,
+      "time": {
+        "mean_s": 0.00090122319,
+        "stddev_s": 0.00019789002275096083,
+        "median_s": 0.0008487190000000001,
+        "min_s": 0.000660036,
+        "max_s": 0.001683304,
+        "runs": 200,
+        "warmup": 10
+      },
+      "peak_rss_kb": 1440,
+      "binary": {
+        "unstripped_bytes": 15968,
+        "stripped_bytes": 14464
+      },
+      "loc": 5
+    },
+    {
+      "name": "C (static, gcc)",
+      "flags": "gcc -O3 -march=x86-64-v3 -static",
+      "verified": true,
+      "time": {
+        "mean_s": 0.0006005889899999998,
+        "stddev_s": 0.00015335562474704892,
+        "median_s": 0.0005633775000000001,
+        "min_s": 0.000432463,
+        "max_s": 0.001287519,
+        "runs": 200,
+        "warmup": 10
+      },
+      "peak_rss_kb": 592,
+      "binary": {
+        "unstripped_bytes": 816752,
+        "stripped_bytes": 735512
+      },
+      "loc": 5
+    },
+    {
+      "name": "Rust",
+      "flags": "rustc -C opt-level=3 -C lto=thin -C codegen-units=1 -C panic=abort -C target-cpu=x86-64-v3",
+      "verified": true,
+      "time": {
+        "mean_s": 0.0012508860250000006,
+        "stddev_s": 0.0002789079711182361,
+        "median_s": 0.00119814,
+        "min_s": 0.0008550130000000001,
+        "max_s": 0.002213716,
+        "runs": 200,
+        "warmup": 10
+      },
+      "peak_rss_kb": 2212,
+      "binary": {
+        "unstripped_bytes": 1919736,
+        "stripped_bytes": 342872
+      },
+      "loc": 5
+    },
+    {
+      "name": "Go",
+      "flags": "go build -ldflags='-s -w'",
+      "verified": true,
+      "time": {
+        "mean_s": 0.001876062875000001,
+        "stddev_s": 0.00019386190032566673,
+        "median_s": 0.0018455280000000001,
+        "min_s": 0.001516931,
+        "max_s": 0.002448757,
+        "runs": 200,
+        "warmup": 10
+      },
+      "peak_rss_kb": 2028,
+      "binary": {
+        "unstripped_bytes": 1314976,
+        "stripped_bytes": 1315800
+      },
+      "loc": 5
+    }
+  ],
+  "notes": "hyperfine -N (no shell), 10 warmups, 200 runs; peak RSS is median of 5 runs under /usr/bin/time -v."
+}

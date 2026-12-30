@@ -7,7 +7,7 @@ mkdir -p "$BUILD_DIR"
 
 echo "=== Building 02-hello-coldstart ==="
 (cd "$TEST_DIR" && BLOOD_CPU=x86-64-v3 blood build --release --lto=thin -o "$BUILD_DIR/hello_blood")
-clang -O3 -march=x86-64-v3 -flto "$TEST_DIR/main.c" -o "$BUILD_DIR/hello_c_dyn"
+gcc -O3 -march=x86-64-v3 -flto "$TEST_DIR/main.c" -o "$BUILD_DIR/hello_c_dyn"
 gcc -O3 -march=x86-64-v3 -static "$TEST_DIR/main.c" -o "$BUILD_DIR/hello_c_static"
 rustc -C opt-level=3 -C lto=thin -C codegen-units=1 -C panic=abort -C target-cpu=x86-64-v3 "$TEST_DIR/main.rs" -o "$BUILD_DIR/hello_rust"
 (cd "$TEST_DIR" && go build -ldflags="-s -w" -o "$BUILD_DIR/hello_go" main.go)
@@ -25,7 +25,7 @@ import measure
 EXPECTED = "hello, world\n"
 specs = [
     ("Blood", build_dir / "hello_blood", [test_dir / "main.blood"], "BLOOD_CPU=x86-64-v3 blood build --release --lto=thin"),
-    ("C (dynamic, clang)", build_dir / "hello_c_dyn", [test_dir / "main.c"], "clang -O3 -march=x86-64-v3 -flto"),
+    ("C (dynamic, gcc)", build_dir / "hello_c_dyn", [test_dir / "main.c"], "gcc -O3 -march=x86-64-v3 -flto"),
     ("C (static, gcc)", build_dir / "hello_c_static", [test_dir / "main.c"], "gcc -O3 -march=x86-64-v3 -static"),
     ("Rust", build_dir / "hello_rust", [test_dir / "main.rs"], "rustc -C opt-level=3 -C lto=thin -C codegen-units=1 -C panic=abort -C target-cpu=x86-64-v3"),
     ("Go", build_dir / "hello_go", [test_dir / "main.go"], "go build -ldflags='-s -w'"),

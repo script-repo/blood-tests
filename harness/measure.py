@@ -166,12 +166,13 @@ def run_hyperfine(cmd_str, warmup=2, runs=10, shell_none=False):
             raise RuntimeError(f"hyperfine failed: {p.stderr}\n{p.stdout}")
         data = json.loads(out_json.read_text())
         r = data["results"][0]
+        s = r["summary"]["time_wall_clock"] if "summary" in r else r
         return {
-            "mean_s": r["mean"],
-            "stddev_s": r.get("stddev"),
-            "median_s": r["median"],
-            "min_s": r["min"],
-            "max_s": r["max"],
+            "mean_s": s["mean"],
+            "stddev_s": s.get("stddev"),
+            "median_s": s["median"],
+            "min_s": s["min"],
+            "max_s": s["max"],
             "runs": runs,
             "warmup": warmup,
         }

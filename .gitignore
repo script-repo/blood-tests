@@ -23,3 +23,5 @@ node_modules/
 *.swp
 __pycache__/
 *.pyc
+
+!tests/01-1brc/expected_1b.out

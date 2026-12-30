@@ -25,7 +25,7 @@ All 10 tests measured on 2026-12-30 with Blood 0.0.28 (test 8 uses Blood 0.0.25,
 | 1 | 1BRC, 1B rows | 1.991 s vs 2.437 s (Rust); 548 MiB vs ~13.2 GiB RSS (windowed reads vs whole-file mmap) |
 | 2 | Hello world & cold start | 96.6 KiB stripped vs 334.8 KiB (Rust); 0.97 ms start vs 0.56 ms (static C) |
 | 3 | JSON parse & re-serialize | 537.9 ms vs 741.9 ms (Rust serde_json); 180.4 MiB vs 302.6 MiB |
-| 4 | 1,024-stream SSE proxy | 11.5 MiB vs 30.5 MiB (Rust); 16.94 s vs 21.68 s CPU; p99 23.47 ms vs 1.51 ms (Go), slower tail |
+| 4 | 1,024-stream SSE proxy | 11.5 MiB vs 30.5 MiB (Rust); 16.94 s vs 21.68 s CPU; p99 23.47 ms vs 1.51 ms (Go) in this single run; the 5-run median in 4b at 1,024 streams was 4.19 ms |
 | 4b | [Proxy concurrency sweep, 64–2,048 streams](#test-4b-concurrency-sweep) | Blood p99 2.98 ms at 64 streams, 26.79 ms at 2,048 vs 2.23 ms (Go); lowest median memory at 6/6 levels; measured on a shared host |
 | 5 | MCP server over stdio | 1.11 ms cold start, 23,586 calls/s, 2.3 MiB vs 2.96 ms, 6,168 calls/s, 5.2 MiB (Rust rmcp) |
 | 6 | Headless browser crawl, 250 pages | 24.9 s vs 59.5 s; 115 MiB vs 864 MiB (Chromium) |

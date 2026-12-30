@@ -1,0 +1,121 @@
+{
+  "schema": 1,
+  "test": "03-json",
+  "date": "2026-12-30",
+  "timestamp_utc": "2026-12-30T15:46:06.275128+00:00",
+  "machine": {
+    "host": "lab-hp",
+    "os": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+    "kernel": "7.0.0-48-generic",
+    "arch": "x86_64",
+    "cpu_model": "Intel(R) Xeon(R) CPU E5-2623 v3 @ 3.00GHz",
+    "threads": 16,
+    "numa_nodes": 2,
+    "ram_gib": 92.3,
+    "git_commit": "5c19e72"
+  },
+  "toolchains": {
+    "blood": "blood 0.0.28 (#de7e0ab5, store vintage #b6a0044a)",
+    "clang": "clang version 23.1.7 (https://github.com/conda-forge/clangdev-feedstock cd9c8ad0adf2df63cc4dc1af6b42442fb303bcb6)",
+    "gcc": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+    "rustc": "rustc 1.94.1 (e408947bf 2026-03-25)",
+    "go": "go version go1.27.5 linux/amd64",
+    "hyperfine": "hyperfine 2.0.0",
+    "node": "v26.8.1",
+    "blood-browser": "blood-browser 0.1.13"
+  },
+  "dataset": {
+    "large_file_bytes": 80264549,
+    "large_events": 320000,
+    "small_file_bytes": 251224,
+    "small_docs": 1000,
+    "sha256": "305a710d6691fa5d8df7831826dd025ac0cc5a61c003ce0b7f68dbfdbb997a76"
+  },
+  "entries": [
+    {
+      "name": "Blood (std.json)",
+      "flags": "BLOOD_CPU=x86-64-v3 blood build --release --lto=thin",
+      "verified": true,
+      "time": {
+        "mean_s": 0.5353443421,
+        "stddev_s": 0.025933211998241258,
+        "median_s": 0.5379017385,
+        "min_s": 0.49664151100000004,
+        "max_s": 0.575000018,
+        "runs": 10,
+        "warmup": 2
+      },
+      "throughput_mib_s": 142.8,
+      "peak_rss_kb": 184756,
+      "binary": {
+        "unstripped_bytes": 341408,
+        "stripped_bytes": 341144
+      },
+      "loc": 79
+    },
+    {
+      "name": "C (yyjson 0.10.0)",
+      "flags": "gcc -O3 -march=x86-64-v3 -flto",
+      "verified": true,
+      "time": {
+        "mean_s": 0.8421484513000002,
+        "stddev_s": 0.048859327505668064,
+        "median_s": 0.8400728635000001,
+        "min_s": 0.7729448430000001,
+        "max_s": 0.941052204,
+        "runs": 10,
+        "warmup": 2
+      },
+      "throughput_mib_s": 91.4,
+      "peak_rss_kb": 407852,
+      "binary": {
+        "unstripped_bytes": 132968,
+        "stripped_bytes": 129232
+      },
+      "loc": 202
+    },
+    {
+      "name": "Rust (serde_json)",
+      "flags": "cargo build --release (RUSTFLAGS=-C target-cpu=x86-64-v3, lto=thin, cgu=1, panic=abort)",
+      "verified": true,
+      "time": {
+        "mean_s": 0.7788860718,
+        "stddev_s": 0.06659211050186507,
+        "median_s": 0.7418959085000001,
+        "min_s": 0.715951954,
+        "max_s": 0.908166358,
+        "runs": 10,
+        "warmup": 2
+      },
+      "throughput_mib_s": 103.5,
+      "peak_rss_kb": 309896,
+      "binary": {
+        "unstripped_bytes": 585112,
+        "stripped_bytes": 488552
+      },
+      "loc": 90
+    },
+    {
+      "name": "Go (encoding/json)",
+      "flags": "go build -ldflags='-s -w'",
+      "verified": true,
+      "time": {
+        "mean_s": 2.3164073016,
+        "stddev_s": 0.11873799346941266,
+        "median_s": 2.311357446,
+        "min_s": 2.139756937,
+        "max_s": 2.507628741,
+        "runs": 10,
+        "warmup": 2
+      },
+      "throughput_mib_s": 33.2,
+      "peak_rss_kb": 520932,
+      "binary": {
+        "unstripped_bytes": 2592928,
+        "stripped_bytes": 2592024
+      },
+      "loc": 101
+    }
+  ],
+  "notes": "Each binary parses a 76.55 MiB JSON file (320,000 typed Event structs), aggregates 6 fields, re-serializes the full struct back to compact JSON, then parses, aggregates, and re-serializes 1,000 small NDJSON documents. All 4 implementations produced identical aggregate summaries and byte-identical re-serialized JSON (matching original SHA-256). C LOC excludes vendored yyjson.c/yyjson.h. hyperfine -N, 2 warmups, 10 runs; peak RSS median of 3 runs under /usr/bin/time -v."
+}

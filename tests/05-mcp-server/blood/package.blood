@@ -1,0 +1,10 @@
+Package {
+    name: "blood_mcp"
+    src: "."
+    entry: "blood_mcp.main"
+    caps: [.Stdio]
+    deps: [
+        Dep { name: "mcp", source: .Blood }
+        Dep { name: "mcp.stdio", source: .Blood, caps: [.Stdio] }
+    ]
+}

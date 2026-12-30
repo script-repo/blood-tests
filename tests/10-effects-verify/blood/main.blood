@@ -1,0 +1,94 @@
+namespace effects_verify
+
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio } {
+    let part_a_mem_ok: bool = provide { std.sys.MemFs, std.sys.Clock.Fixed } {
+        try {
+            std.sys.Fs.write("quota.cfg", std.bytes.of_str("3,60\n"))?
+            let d1 = effects_verify.quota.check_quota("quota.cfg", "hits.log")?
+            let d2 = effects_verify.quota.check_quota("quota.cfg", "hits.log")?
+            let d3 = effects_verify.quota.check_quota("quota.cfg", "hits.log")?
+            let d4 = effects_verify.quota.check_quota("quota.cfg", "hits.log")?
+            d1 == effects_verify.quota.Decision.Allowed { remaining: 2 }
+                && d2 == effects_verify.quota.Decision.Allowed { remaining: 1 }
+                && d3 == effects_verify.quota.Decision.Allowed { remaining: 0 }
+                && d4 == effects_verify.quota.Decision.Denied { retry_after_s: 60 }
+        } catch { _ => false }
+    }
+
+    let part_a_host_ok: bool = try {
+        let tmp_cfg: str = "/tmp/blood_test10_quota.cfg"
+        let tmp_log: str = "/tmp/blood_test10_hits.log"
+        std.sys.Fs.write(tmp_cfg, std.bytes.of_str("2,60\n"))?
+        std.sys.Fs.write(tmp_log, std.bytes.of_str(""))?
+        let r1 = effects_verify.quota.check_quota(tmp_cfg, tmp_log)?
+        let r2 = effects_verify.quota.check_quota(tmp_cfg, tmp_log)?
+        let r3 = effects_verify.quota.check_quota(tmp_cfg, tmp_log)?
+        r1 == effects_verify.quota.Decision.Allowed { remaining: 1 }
+            && r2 == effects_verify.quota.Decision.Allowed { remaining: 0 }
+            && (r3 is effects_verify.quota.Decision.Denied { .. })
+    } catch { _ => false }
+
+    let t0: u64 = std.perf.now_ns()
+    let broken_res = verify.spec<effects_verify.model.BrokenWakeupModel, effects_verify.model.WakeState, effects_verify.model.WakeAct>(
+        effects_verify.model.BrokenWakeupModel { max_items: 4 }
+    ).try_explore(.{ name: "broken_wakeup" })
+    let t1: u64 = std.perf.now_ns()
+
+    let broken_caught: bool = false
+    let broken_trace: str = ""
+    let broken_steps: u64 = 0
+    match broken_res.verdict {
+        .Violated { witness: .Trace { steps, .. }, .. } => {
+            broken_caught = true
+            broken_steps = steps.len()
+            let i: u64 = 0
+            for st in steps {
+                if i > 0 { broken_trace.push(" -> ") }
+                broken_trace.push(effects_verify.model.act_name(st))
+                i = i + 1
+            }
+        },
+        _ => (),
+    }
+
+    let t2: u64 = std.perf.now_ns()
+    let fixed_spec = verify.spec<effects_verify.model.FixedWakeupModel, effects_verify.model.WakeState, effects_verify.model.WakeAct>(
+        effects_verify.model.FixedWakeupModel { max_items: 4 }
+    )
+    let fixed_res = fixed_spec.try_explore(.{ name: "fixed_wakeup" })
+    let t3: u64 = std.perf.now_ns()
+    let folded_res = fixed_spec.fold().try_explore(.{ name: "fixed_wakeup_folded" })
+    let t4: u64 = std.perf.now_ns()
+
+    let fixed_proved: bool = false
+    let fixed_states: u64 = 0
+    let fixed_edges: u64 = 0
+    let fixed_depth: u64 = 0
+    match fixed_res.verdict {
+        .Proved { stats: .Graph { states, edges, depth, .. } } => {
+            fixed_proved = true
+            fixed_states = states
+            fixed_edges = edges
+            fixed_depth = depth.to_u64()
+        },
+        _ => (),
+    }
+
+    let folded_states: u64 = 0
+    let folded_cut: u64 = 0
+    match folded_res.verdict {
+        .Proved { stats: .Graph { states, folded, .. } } => {
+            folded_states = states
+            folded_cut = folded
+        },
+        _ => (),
+    }
+
+    let broken_us: u64 = (t1 - t0) / 1000u64
+    let fixed_us: u64 = (t3 - t2) / 1000u64
+    let folded_us: u64 = (t4 - t3) / 1000u64
+
+    let json: str = "{\"part_a_mem_ok\":${part_a_mem_ok},\"part_a_host_ok\":${part_a_host_ok},\"broken_caught\":${broken_caught},\"broken_steps\":${broken_steps},\"broken_trace\":\"${broken_trace}\",\"broken_us\":${broken_us},\"fixed_proved\":${fixed_proved},\"fixed_states\":${fixed_states},\"fixed_edges\":${fixed_edges},\"fixed_depth\":${fixed_depth},\"fixed_us\":${fixed_us},\"folded_states\":${folded_states},\"folded_cut\":${folded_cut},\"folded_us\":${folded_us}}\n"
+    let _ = try std.sys.Stdio.write_out(json)
+    if part_a_mem_ok && part_a_host_ok && broken_caught && fixed_proved { 0 } else { 1 }
+}

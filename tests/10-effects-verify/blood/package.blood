@@ -1,0 +1,9 @@
+Package {
+    name: "effects_verify"
+    src: "."
+    entry: "effects_verify.main"
+    caps: [.Clock, .Fs, .Stdio]
+    deps: [
+        Dep { name: "verify", source: .Blood }
+    ]
+}

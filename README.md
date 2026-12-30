@@ -41,6 +41,44 @@ _Measured 2026-12-30 on `lab-hp` · Blood `blood 0.0.28 (#de7e0ab5, store vintag
 
 _hyperfine -N (no shell), 10 warmups, 200 runs; peak RSS is median of 5 runs under /usr/bin/time -v._
 
+### Test 3: JSON Parse, Aggregate & Re-Serialize (76.55 MiB + 1,000 small docs)
+
+_Measured 2026-12-30 on `lab-hp` · Blood `blood 0.0.28 (#de7e0ab5, store vintage #b6a0044a)` · commit `5c19e72`_
+
+| Implementation | Median Time | Throughput | Peak RSS | Binary (stripped) | LOC | Verified |
+|---|---:|---:|---:|---:|---:|:---:|
+| **Blood (std.json)** | 537.9 ms | 142.8 MiB/s | 180.4 MiB | 333.1 KiB | 79 | PASS |
+| **C (yyjson 0.10.0)** | 840.1 ms | 91.4 MiB/s | 398.3 MiB | 126.2 KiB | 202 | PASS |
+| **Rust (serde_json)** | 741.9 ms | 103.5 MiB/s | 302.6 MiB | 477.1 KiB | 90 | PASS |
+| **Go (encoding/json)** | 2.311 s | 33.2 MiB/s | 508.7 MiB | 2.47 MiB | 101 | PASS |
+
+_Each binary parses a 76.55 MiB JSON file (320,000 typed Event structs), aggregates 6 fields, re-serializes the full struct back to compact JSON, then parses, aggregates, and re-serializes 1,000 small NDJSON documents. All 4 implementations produced identical aggregate summaries and byte-identical re-serialized JSON (matching original SHA-256). C LOC excludes vendored yyjson.c/yyjson.h. hyperfine -N, 2 warmups, 10 runs; peak RSS median of 3 runs under /usr/bin/time -v._
+
+### Test 4: 1,024-Stream Concurrent SSE Proxy (307,200 tokens, 4 workers)
+
+_Measured 2026-12-30 on `lab-hp` · Blood `blood 0.0.28 (#de7e0ab5, store vintage #b6a0044a)` · commit `5c19e72`_
+
+| Implementation | Peak RSS | RSS / Stream | CPU Time | Latency p50 | Latency p99 | Binary (stripped) | LOC | Verified |
+|---|---:|---:|---:|---:|---:|---:|---:|:---:|
+| **Blood (pkg/http)** | 11.5 MiB | 11.5 KiB | 16.94 s | 0.985 ms | 23.472 ms | 2.01 MiB | 642 | PASS (1024/1024) |
+| **Rust (tokio + hyper 1)** | 30.5 MiB | 30.5 KiB | 21.68 s | 0.402 ms | 1.985 ms | 1.00 MiB | 96 | PASS (1024/1024) |
+| **Go (net/http ReverseProxy)** | 70.7 MiB | 70.8 KiB | 25.72 s | 0.369 ms | 1.506 ms | 6.21 MiB | 54 | PASS (1024/1024) |
+
+_1024 concurrent SSE streams x 300 tokens @ 100 ms (307,200 total tokens) through each proxy pinned to 4 worker threads, driven by one shared Go upstream + load generator. Every token carries a nanosecond timestamp verified for exact stream ID, sequential order, and end-to-end proxy latency. Peak RSS is kernel VmHWM from /proc/<pid>/status; CPU time is utime+stime delta across the timed load run. Blood uses upstream anomalyco/blood examples/llm-gateway (which also includes its self-test harness in LOC). C was skipped because implementing a fair HTTP/1.1 chunked streaming reverse proxy with connection pooling in raw C/epoll without a full web-server framework is out of proportion for a single-file benchmark._
+
+### Test 5: Tiny MCP Server over Stdio (protocol `2025-06-18`, 10,000 tool calls)
+
+_Measured 2026-12-30 on `lab-hp` · Blood `blood 0.0.28 (#de7e0ab5, store vintage #b6a0044a)` · commit `5c19e72`_
+
+| Implementation | Median Cold Start | Throughput | Peak RSS | Binary / Install Size | LOC | Verified |
+|---|---:|---:|---:|---:|---:|:---:|
+| **Blood (pkg/mcp)** | 1.11 ms | 23,586 calls/s | 2.3 MiB | 612.6 KiB | 76 | PASS |
+| **Rust (rmcp 3.17)** | 2.96 ms | 6,168 calls/s | 5.2 MiB | 2.28 MiB | 57 | PASS |
+| **Go (mcp-go 1.10)** | 11.5 ms | 5,002 calls/s | 15.2 MiB | 6.56 MiB | 61 | PASS |
+| **TypeScript (@modelcontextprotocol/sdk, Node 26)** | 298.9 ms | 3,986 calls/s | 178.1 MiB | 14.36 MiB (deps) | 37 | PASS |
+
+_All 4 servers expose the identical 3 tools (add, echo, word_count) over stdio using MCP protocol 2025-06-18. Cold start is median of 30 spawns (3 warmups) from process spawn through initialize + notifications/initialized + tools/list response. Throughput is 10,000 sequential verified tool calls (every response checked for exact match) driven by one shared Python driver (driver.py); peak RSS is kernel VmHWM from /proc/<pid>/status at the end of the 10k-call session. TypeScript install size reports node_modules + server.ts and excludes the Node 26 runtime binary itself._
+
 ### Test 6: Headless Browser Crawl (250 local JS-rendered pages + 5 screenshots)
 
 _Measured 2026-12-30 on `lab-hp` · `blood-browser` `blood-browser 0.1.13` vs Playwright `Chromium HeadlessChrome/161.0.8219.4 (playwright chromium-headless-shell)` · commit `6cc2f8c`_
@@ -86,6 +124,31 @@ _Measured 2026-12-30 on `lab-hp` · `bloodpdf 1.6.0` vs Playwright `Chrome/161.0
 | **Headless Chromium (Playwright page.pdf)** | 4.518 s | 122.3 ms | 1345.2 MiB | 290.10 MiB | 31.7 KiB | PASS |
 
 _30 deterministic local HTML/CSS documents (10 invoices, 8 reports with SVG charts & tables, 6 multi-page articles with embedded PNGs, 6 two-column resumes) rendered to A4 PDF. bloodpdf spawns a fresh process per document (30 cold starts); Headless Chromium keeps one browser process warm across all 30 documents via Playwright page.pdf(). Verification via pdfinfo + pdftotext: 30/30 exact page-count matches, mean extracted-text Jaccard similarity 1.0000 (min 1.0000)._
+
+### Test 10: Effect-Swapped Testing & Built-in Model Checking (Showcase)
+
+_Measured 2026-12-30 on `lab-hp` · Blood `blood 0.0.28 (#de7e0ab5, store vintage #b6a0044a)` · commit `5c19e72`_
+
+**Part A — Effect-swapped in-memory FS + fixed clock (same sliding-window quota checker):**
+
+| Implementation | Total LOC | Logic + Test LOC | Mocking / DI Scaffold LOC | Verified |
+|---|---:|---:|---:|:---:|
+| **Blood (needs/provide)** | 55 | 55 | **0** | PASS |
+| **Go (interfaces + fakes)** | 127 | 85 | **42** | PASS |
+| **Rust (traits + generics + fakes)** | 101 | 60 | **41** | PASS |
+| **C (vtable structs + fakes)** | 131 | 69 | **62** | PASS |
+
+**Part B — First-party `pkg/verify` concurrency model checking (2-worker producer/consumer wakeup protocol (bounded queue cap 3, 4 items)):**
+
+| Model | Verdict | States / Steps | Edges | Depth | Median Time |
+|---|---|---:|---:|---:|---:|
+| **Planted bug (unlocked check-then-sleep)** | Violated (`scheduler/lost-wakeup`) | 5-step counterexample | — | — | 34 µs |
+| **Fixed (mutex-guarded sleep)** | Proved (exhaustive) | 67 states | 97 | 16 | 29 µs |
+| **Fixed + symmetry folding** | Proved (canonical) | 43 states (-19 folded) | — | — | 80 µs |
+
+Counterexample trace: `worker0.check_empty -> worker1.check_empty -> producer.push_and_wake -> worker0.sleep -> worker1.sleep`
+
+_Showcase test (not a speed race). Part A compares the same file-backed sliding-window quota checker tested against an in-memory FS and fixed clock: Blood uses built-in needs/provide with std.sys.MemFs and std.sys.Clock.Fixed (0 LOC of mocking/DI scaffolding), while Go, Rust, and C require explicit interfaces/traits/vtables, real adapters, and fake implementations (marked with // SCAFFOLD:BEGIN..END). Part B uses Blood's first-party pkg/verify model checker to catch a planted lost-wakeup concurrency bug with a 5-step counterexample and exhaustively prove the fixed mutex-guarded protocol (plus symmetry folding). Comparable external tools in other ecosystems include Loom (Rust) and TLA+._
 <!-- results:end -->
 
 ## Fairness Rules

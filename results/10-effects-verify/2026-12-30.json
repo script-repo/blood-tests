@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "test": "10-effects-verify",
+  "date": "2026-12-30",
+  "timestamp_utc": "2026-12-30T16:00:02.773813+00:00",
+  "machine": {
+    "host": "lab-hp",
+    "os": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+    "kernel": "7.0.0-48-generic",
+    "arch": "x86_64",
+    "cpu_model": "Intel(R) Xeon(R) CPU E5-2623 v3 @ 3.00GHz",
+    "threads": 16,
+    "numa_nodes": 2,
+    "ram_gib": 92.3,
+    "git_commit": "5c19e72"
+  },
+  "toolchains": {
+    "blood": "blood 0.0.28 (#de7e0ab5, store vintage #b6a0044a)",
+    "clang": "clang version 23.1.7 (https://github.com/conda-forge/clangdev-feedstock cd9c8ad0adf2df63cc4dc1af6b42442fb303bcb6)",
+    "gcc": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+    "rustc": "rustc 1.94.1 (e408947bf 2026-03-25)",
+    "go": "go version go1.27.5 linux/amd64",
+    "hyperfine": "hyperfine 2.0.0",
+    "node": "v26.8.1",
+    "blood-browser": "blood-browser 0.1.13"
+  },
+  "part_a_effects": [
+    {
+      "name": "Blood (needs/provide)",
+      "total_loc": 55,
+      "logic_and_test_loc": 55,
+      "mock_scaffold_loc": 0,
+      "verified": true
+    },
+    {
+      "name": "Go (interfaces + fakes)",
+      "total_loc": 127,
+      "logic_and_test_loc": 85,
+      "mock_scaffold_loc": 42,
+      "verified": true
+    },
+    {
+      "name": "Rust (traits + generics + fakes)",
+      "total_loc": 101,
+      "logic_and_test_loc": 60,
+      "mock_scaffold_loc": 41,
+      "verified": true
+    },
+    {
+      "name": "C (vtable structs + fakes)",
+      "total_loc": 131,
+      "logic_and_test_loc": 69,
+      "mock_scaffold_loc": 62,
+      "verified": true
+    }
+  ],
+  "part_b_model_check": {
+    "protocol": "2-worker producer/consumer wakeup protocol (bounded queue cap 3, 4 items)",
+    "broken": {
+      "verdict": "Violated",
+      "invariant": "scheduler/lost-wakeup",
+      "counterexample_steps": 5,
+      "counterexample_trace": "worker0.check_empty -> worker1.check_empty -> producer.push_and_wake -> worker0.sleep -> worker1.sleep",
+      "median_time_us": 34
+    },
+    "fixed": {
+      "verdict": "Proved",
+      "states": 67,
+      "edges": 97,
+      "depth": 16,
+      "median_time_us": 29
+    },
+    "fixed_symmetry_folded": {
+      "states": 43,
+      "folded_cut": 19,
+      "median_time_us": 80
+    },
+    "binary": {
+      "unstripped_bytes": 597784,
+      "stripped_bytes": 597520
+    },
+    "peak_rss_kb": 2476,
+    "model_loc": 148,
+    "verified": true
+  },
+  "notes": "Showcase test (not a speed race). Part A compares the same file-backed sliding-window quota checker tested against an in-memory FS and fixed clock: Blood uses built-in needs/provide with std.sys.MemFs and std.sys.Clock.Fixed (0 LOC of mocking/DI scaffolding), while Go, Rust, and C require explicit interfaces/traits/vtables, real adapters, and fake implementations (marked with // SCAFFOLD:BEGIN..END). Part B uses Blood's first-party pkg/verify model checker to catch a planted lost-wakeup concurrency bug with a 5-step counterexample and exhaustively prove the fixed mutex-guarded protocol (plus symmetry folding). Comparable external tools in other ecosystems include Loom (Rust) and TLA+."
+}

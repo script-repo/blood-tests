@@ -184,15 +184,122 @@ def render_09_pdf(d):
     return chr(10).join(lines)
 
 
+
+def render_03_json(d):
+    ds = d.get("dataset", {})
+    mb = ds.get("large_file_bytes", 0) / (1024 * 1024)
+    lines = [
+        f"### Test 3: JSON Parse, Aggregate & Re-Serialize ({mb:.2f} MiB + {ds.get('small_docs', 1000):,} small docs)",
+        "",
+        f"_Measured {d['date']} on `{d['machine']['host']}` · Blood `{d['toolchains'].get('blood', '?')}` · commit `{d['machine']['git_commit']}`_",
+        "",
+        "| Implementation | Median Time | Throughput | Peak RSS | Binary (stripped) | LOC | Verified |",
+        "|---|---:|---:|---:|---:|---:|:---:|",
+    ]
+    for row in d["entries"]:
+        t = row["time"]
+        ver = "PASS" if row["verified"] else "FAIL"
+        lines.append(
+            f"| **{row['name']}** | {fmt_time(t['median_s'])} | {row['throughput_mib_s']:.1f} MiB/s | {fmt_rss_kb(row['peak_rss_kb'])} | {fmt_bytes(row['binary']['stripped_bytes'])} | {row['loc']} | {ver} |"
+        )
+    if d.get("notes"):
+        lines.append("")
+        lines.append(f"_{d['notes']}_")
+    return "\n".join(lines)
+
+
+def render_04_proxy(d):
+    cfg = d.get("config", {})
+    lines = [
+        f"### Test 4: {cfg.get('streams', 1024):,}-Stream Concurrent SSE Proxy ({cfg.get('total_tokens', 0):,} tokens, {cfg.get('workers', 4)} workers)",
+        "",
+        f"_Measured {d['date']} on `{d['machine']['host']}` · Blood `{d['toolchains'].get('blood', '?')}` · commit `{d['machine']['git_commit']}`_",
+        "",
+        "| Implementation | Peak RSS | RSS / Stream | CPU Time | Latency p50 | Latency p99 | Binary (stripped) | LOC | Verified |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|:---:|",
+    ]
+    for row in d["entries"]:
+        ver = f"PASS ({row['passed_streams']}/{row['streams']})" if row["verified"] else "FAIL"
+        lines.append(
+            f"| **{row['name']}** | {fmt_rss_kb(row['peak_rss_kb'])} | {row['rss_per_stream_kb']:.1f} KiB | {row['cpu_s']:.2f} s | {row['latency_p50_ms']:.3f} ms | {row['latency_p99_ms']:.3f} ms | {fmt_bytes(row['binary']['stripped_bytes'])} | {row['loc']} | {ver} |"
+        )
+    if d.get("notes"):
+        lines.append("")
+        lines.append(f"_{d['notes']}_")
+    return "\n".join(lines)
+
+
+def render_05_mcp(d):
+    lines = [
+        f"### Test 5: Tiny MCP Server over Stdio (protocol `{d.get('protocol_version', '2025-06-18')}`, {d.get('calls', 10000):,} tool calls)",
+        "",
+        f"_Measured {d['date']} on `{d['machine']['host']}` · Blood `{d['toolchains'].get('blood', '?')}` · commit `{d['machine']['git_commit']}`_",
+        "",
+        "| Implementation | Median Cold Start | Throughput | Peak RSS | Binary / Install Size | LOC | Verified |",
+        "|---|---:|---:|---:|---:|---:|:---:|",
+    ]
+    for row in d["entries"]:
+        ver = "PASS" if row["verified"] else "FAIL"
+        sz = fmt_bytes(row["binary"]["stripped_bytes"])
+        if row["binary"].get("note"):
+            sz += " (deps)"
+        lines.append(
+            f"| **{row['name']}** | {fmt_time(row['cold_start']['median_s'])} | {row['throughput']['calls_per_sec']:,.0f} calls/s | {fmt_rss_kb(row['peak_rss_kb'])} | {sz} | {row['loc']} | {ver} |"
+        )
+    if d.get("notes"):
+        lines.append("")
+        lines.append(f"_{d['notes']}_")
+    return "\n".join(lines)
+
+
+def render_10_effects_verify(d):
+    pb = d["part_b_model_check"]
+    lines = [
+        "### Test 10: Effect-Swapped Testing & Built-in Model Checking (Showcase)",
+        "",
+        f"_Measured {d['date']} on `{d['machine']['host']}` · Blood `{d['toolchains'].get('blood', '?')}` · commit `{d['machine']['git_commit']}`_",
+        "",
+        "**Part A — Effect-swapped in-memory FS + fixed clock (same sliding-window quota checker):**",
+        "",
+        "| Implementation | Total LOC | Logic + Test LOC | Mocking / DI Scaffold LOC | Verified |",
+        "|---|---:|---:|---:|:---:|",
+    ]
+    for row in d["part_a_effects"]:
+        ver = "PASS" if row["verified"] else "FAIL"
+        lines.append(
+            f"| **{row['name']}** | {row['total_loc']} | {row['logic_and_test_loc']} | **{row['mock_scaffold_loc']}** | {ver} |"
+        )
+    lines.extend([
+        "",
+        f"**Part B — First-party `pkg/verify` concurrency model checking ({pb['protocol']}):**",
+        "",
+        "| Model | Verdict | States / Steps | Edges | Depth | Median Time |",
+        "|---|---|---:|---:|---:|---:|",
+        f"| **Planted bug (unlocked check-then-sleep)** | {pb['broken']['verdict']} (`{pb['broken']['invariant']}`) | {pb['broken']['counterexample_steps']}-step counterexample | — | — | {pb['broken']['median_time_us']} µs |",
+        f"| **Fixed (mutex-guarded sleep)** | {pb['fixed']['verdict']} (exhaustive) | {pb['fixed']['states']} states | {pb['fixed']['edges']} | {pb['fixed']['depth']} | {pb['fixed']['median_time_us']} µs |",
+        f"| **Fixed + symmetry folding** | Proved (canonical) | {pb['fixed_symmetry_folded']['states']} states (-{pb['fixed_symmetry_folded']['folded_cut']} folded) | — | — | {pb['fixed_symmetry_folded']['median_time_us']} µs |",
+        "",
+        f"Counterexample trace: `{pb['broken']['counterexample_trace']}`",
+    ])
+    if d.get("notes"):
+        lines.append("")
+        lines.append(f"_{d['notes']}_")
+    return "\n".join(lines)
+
+
 def main():
     sections = []
     for test_id, fn in [
         ("01-1brc", render_01_1brc),
         ("02-hello-coldstart", render_02_hello),
+        ("03-json", render_03_json),
+        ("04-stream-proxy", render_04_proxy),
+        ("05-mcp-server", render_05_mcp),
         ("06-headless-browser", render_06_browser),
         ("07-html-to-video", render_07_video),
         ("08-local-llm-inference", render_08_llm),
         ("09-html-to-pdf", render_09_pdf),
+        ("10-effects-verify", render_10_effects_verify),
     ]:
         d = latest_json(RESULTS_DIR / test_id)
         if d:

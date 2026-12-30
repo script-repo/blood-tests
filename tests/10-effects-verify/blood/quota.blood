@@ -1,0 +1,63 @@
+namespace effects_verify.quota
+
+@derive(Copy, Eq, Show)
+pub enum Decision {
+    Allowed { remaining: u64 },
+    Denied { retry_after_s: u64 },
+}
+
+/// File-backed sliding-window rate limiter.
+/// Zero interfaces, zero traits, zero DI structs: side effects are declared in needs { ... }.
+pub fn check_quota(cfg_path: str, log_path: str) -> Decision
+    needs { std.sys.Fs, std.sys.Clock }
+    fails { std.sys.IoError, std.Malformed, std.Overflow }
+{
+    let cfg: str = std.sys.Fs.read_text(cfg_path)?
+    let parts: Vec<str> = std.text.split(cfg.trim(), ",")
+    let max_req: u64 = std.num.parse_u64(parts[0].trim())?
+    let window_s: u64 = std.num.parse_u64(parts[1].trim())?
+    let now_s: u64 = std.sys.Clock.now() / 1_000_000_000u64
+
+    let existing: str = try { std.sys.Fs.read_text(log_path)? } catch {
+        std.sys.IoError { .. } => "",
+        std.Malformed { .. } => "",
+    }
+
+    let kept: Vec<u64> = []
+    let oldest_in_window: u64 = now_s
+    for line in std.text.split(existing, "\n") {
+        let t: str = line.trim()
+        if t.len() == 0 { continue }
+        let ts: u64 = std.num.parse_u64(t)?
+        if now_s >= ts && (now_s - ts) < window_s {
+            kept.push(ts)
+            if ts < oldest_in_window {
+                oldest_in_window = ts
+            }
+        }
+    }
+
+    if kept.len() < max_req {
+        kept.push(now_s)
+        let out: str = ""
+        for ts in kept {
+            out.push("${ts}\n")
+        }
+        std.sys.Fs.write(log_path, std.bytes.of_str(out))?
+        Decision.Allowed { remaining: max_req - kept.len() }
+    } else {
+        let elapsed: u64 = now_s - oldest_in_window
+        let retry: u64 = if window_s > elapsed { window_s - elapsed } else { 1u64 }
+        Decision.Denied { retry_after_s: retry }
+    }
+}
+
+test "effect-swapped in-memory fs + fixed clock with zero mocking code" {
+    provide { std.sys.MemFs, std.sys.Clock.Fixed } {
+        std.sys.Fs.write("quota.cfg", std.bytes.of_str("3,60\n"))?
+        assert check_quota("quota.cfg", "hits.log")? == Decision.Allowed { remaining: 2 }
+        assert check_quota("quota.cfg", "hits.log")? == Decision.Allowed { remaining: 1 }
+        assert check_quota("quota.cfg", "hits.log")? == Decision.Allowed { remaining: 0 }
+        assert check_quota("quota.cfg", "hits.log")? == Decision.Denied { retry_after_s: 60 }
+    }
+}

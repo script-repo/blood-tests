@@ -1,0 +1,80 @@
+namespace blood_mcp
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct AddArgs {
+    pub a: i64,
+    pub b: i64,
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct TextArgs {
+    pub text: str,
+}
+
+priv fn count_words(s: str) -> u64 {
+    let n: u64 = s.len()
+    let i: u64 = 0
+    let words: u64 = 0
+    let in_word: bool = false
+    while i < n {
+        let b: u8 = s.byte(i)
+        let is_ws: bool = b == 32 || b == 9 || b == 10 || b == 13
+        if is_ws {
+            in_word = false
+        } else if !in_word {
+            in_word = true
+            words = words + 1
+        }
+        i = i + 1
+    }
+    words
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    try {
+        let add_schema = mcp.Schema.parse(
+            r#"{"type":"object","properties":{"a":{"type":"integer"},"b":{"type":"integer"}},"required":["a","b"]}"#,
+        )?
+        let text_schema = mcp.Schema.parse(
+            r#"{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}"#,
+        )?
+        let catalog = mcp.Catalog.new(
+            tools: [
+                mcp.Tool.new("add", "Add two integers.", move add_schema),
+                mcp.Tool.new("echo", "Echo the input text.", text_schema.clone()),
+                mcp.Tool.new("word_count", "Count whitespace-separated words.", move text_schema),
+            ],
+        )?
+        let session = mcp.Session.new(mcp.Session.Config.new("blood-mcp", "0.1.0"), move catalog)?
+        let runner = mcp.stdio.Runner.new()
+        while runner.next(mut session)? is .Some(event) {
+            match move event {
+                .CallTool(call) => {
+                    let out = match call.name {
+                        "add" => match try call.decode<AddArgs>() {
+                            .Ok(args) => mcp.Tool.Result.text("${args.a + args.b}"),
+                            .Err(bad) => mcp.Tool.Result.error(bad.format()),
+                        },
+                        "echo" => match try call.decode<TextArgs>() {
+                            .Ok(args) => mcp.Tool.Result.text(args.text),
+                            .Err(bad) => mcp.Tool.Result.error(bad.format()),
+                        },
+                        "word_count" => match try call.decode<TextArgs>() {
+                            .Ok(args) => mcp.Tool.Result.text("${count_words(args.text)}"),
+                            .Err(bad) => mcp.Tool.Result.error(bad.format()),
+                        },
+                        _ => mcp.Tool.Result.error("unknown tool"),
+                    }
+                    let _ = session.reply_tool(call.id, move out)
+                }
+                _ => ()
+            }
+        }
+        0
+    } catch {
+        mcp.Error { message, .. } => { std.sys.Stdio.eprintln("blood-mcp: $message"); 1 }
+        mcp.stdio.Error { message, .. } => { std.sys.Stdio.eprintln("blood-mcp: $message"); 1 }
+    }
+}

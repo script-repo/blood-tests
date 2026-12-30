@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "test": "04-stream-proxy",
+  "date": "2026-12-30",
+  "timestamp_utc": "2026-12-30T15:51:49.333175+00:00",
+  "machine": {
+    "host": "lab-hp",
+    "os": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+    "kernel": "7.0.0-48-generic",
+    "arch": "x86_64",
+    "cpu_model": "Intel(R) Xeon(R) CPU E5-2623 v3 @ 3.00GHz",
+    "threads": 16,
+    "numa_nodes": 2,
+    "ram_gib": 92.3,
+    "git_commit": "5c19e72"
+  },
+  "toolchains": {
+    "blood": "blood 0.0.28 (#de7e0ab5, store vintage #b6a0044a)",
+    "clang": "clang version 23.1.7 (https://github.com/conda-forge/clangdev-feedstock cd9c8ad0adf2df63cc4dc1af6b42442fb303bcb6)",
+    "gcc": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+    "rustc": "rustc 1.94.1 (e408947bf 2026-03-25)",
+    "go": "go version go1.27.5 linux/amd64",
+    "hyperfine": "hyperfine 2.0.0",
+    "node": "v26.8.1",
+    "blood-browser": "blood-browser 0.1.13"
+  },
+  "config": {
+    "streams": 1024,
+    "chunks_per_stream": 300,
+    "interval_ms": 100,
+    "total_tokens": 307200,
+    "workers": 4
+  },
+  "entries": [
+    {
+      "name": "Blood (pkg/http)",
+      "flags": "BLOOD_CPU=x86-64-v3 blood build --release --lto=thin",
+      "verified": true,
+      "streams": 1024,
+      "passed_streams": 1024,
+      "peak_open": 1024,
+      "total_tokens": 307200,
+      "elapsed_s": 30.122,
+      "peak_rss_kb": 11748,
+      "rss_per_stream_kb": 11.47,
+      "cpu_s": 16.94,
+      "latency_p50_ms": 0.985,
+      "latency_p99_ms": 23.472,
+      "latency_max_ms": 68.812,
+      "binary": {
+        "unstripped_bytes": 2103080,
+        "stripped_bytes": 2102816
+      },
+      "loc": 642
+    },
+    {
+      "name": "Rust (tokio + hyper 1)",
+      "flags": "cargo build --release (RUSTFLAGS=-C target-cpu=x86-64-v3, lto=thin, cgu=1, panic=abort)",
+      "verified": true,
+      "streams": 1024,
+      "passed_streams": 1024,
+      "peak_open": 1024,
+      "total_tokens": 307200,
+      "elapsed_s": 30.129,
+      "peak_rss_kb": 31268,
+      "rss_per_stream_kb": 30.54,
+      "cpu_s": 21.68,
+      "latency_p50_ms": 0.402,
+      "latency_p99_ms": 1.985,
+      "latency_max_ms": 21.032,
+      "binary": {
+        "unstripped_bytes": 1294216,
+        "stripped_bytes": 1048656
+      },
+      "loc": 96
+    },
+    {
+      "name": "Go (net/http ReverseProxy)",
+      "flags": "go build -ldflags='-s -w'",
+      "verified": true,
+      "streams": 1024,
+      "passed_streams": 1024,
+      "peak_open": 1024,
+      "total_tokens": 307200,
+      "elapsed_s": 30.123,
+      "peak_rss_kb": 72444,
+      "rss_per_stream_kb": 70.75,
+      "cpu_s": 25.72,
+      "latency_p50_ms": 0.369,
+      "latency_p99_ms": 1.506,
+      "latency_max_ms": 18.84,
+      "binary": {
+        "unstripped_bytes": 6512903,
+        "stripped_bytes": 6513952
+      },
+      "loc": 54
+    }
+  ],
+  "notes": "1024 concurrent SSE streams x 300 tokens @ 100 ms (307,200 total tokens) through each proxy pinned to 4 worker threads, driven by one shared Go upstream + load generator. Every token carries a nanosecond timestamp verified for exact stream ID, sequential order, and end-to-end proxy latency. Peak RSS is kernel VmHWM from /proc/<pid>/status; CPU time is utime+stime delta across the timed load run. Blood uses upstream anomalyco/blood examples/llm-gateway (which also includes its self-test harness in LOC). C was skipped because implementing a fair HTTP/1.1 chunked streaming reverse proxy with connection pooling in raw C/epoll without a full web-server framework is out of proportion for a single-file benchmark."
+}

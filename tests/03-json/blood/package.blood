@@ -1,0 +1,6 @@
+Package {
+    name: "json_bench"
+    src: "."
+    entry: "json_bench.main"
+    caps: [.Fs, .Env, .Stdio]
+}

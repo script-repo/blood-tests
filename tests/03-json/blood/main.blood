@@ -1,0 +1,91 @@
+namespace json_bench
+
+@derive(std.Json)
+pub struct Event {
+    id: u64,
+    timestamp: u64,
+    service: str,
+    level: str,
+    status: u32,
+    latency_us: u64,
+    bytes_in: u64,
+    bytes_out: u64,
+    ok: bool,
+    score: f64,
+    tags: Vec<str>,
+    message: str,
+}
+
+@derive(std.Json)
+pub struct Batch {
+    batch_id: str,
+    @std.Json(rename: "region") zone: str,
+    events: Vec<Event>,
+}
+
+priv fn score_quarters(s: f64) -> u64 {
+    ((s * 4.0) + 0.5).to_u64()
+}
+
+pub fn main() needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError, std.json.Bad, std.Malformed } {
+    let args: Vec<str> = std.os.args()
+    if args.len() < 2 {
+        std.sys.Stdio.write_err_bytes("usage: json_bench <events.json> <small_docs.ndjson> [--verify-out <path>]\n")?
+        return
+    }
+    let large_path: str = args[0].clone()
+    let small_path: str = args[1].clone()
+    let verify_out: Option<str> = if args.len() >= 4 && args[2] == "--verify-out" {
+        .Some(args[3].clone())
+    } else {
+        .None
+    }
+
+    // 1. Parse large JSON into typed structs
+    let large_bytes: Vec<u8> = std.sys.Fs.read(large_path)?
+    let batch: Batch = std.json.decode_bytes<Batch>(large_bytes)?
+
+    let large_count: u64 = batch.events.len()
+    let large_bytes_in: u64 = 0
+    let large_bytes_out: u64 = 0
+    let large_latency_us: u64 = 0
+    let large_errors: u64 = 0
+    let large_score_q: u64 = 0
+    for ev in batch.events {
+        large_bytes_in = large_bytes_in + ev.bytes_in
+        large_bytes_out = large_bytes_out + ev.bytes_out
+        large_latency_us = large_latency_us + ev.latency_us
+        if ev.status >= 500 {
+            large_errors = large_errors + 1
+        }
+        large_score_q = large_score_q + score_quarters(ev.score)
+    }
+
+    // 2. Re-serialize typed Batch struct to JSON
+    let reser: str = std.json.encode(batch)
+    let large_reserialized_bytes: u64 = reser.len()
+    if verify_out is .Some(vpath) {
+        std.sys.Fs.write(vpath, std.bytes.of_str(reser))?
+    }
+
+    // 3. Parse + aggregate + re-serialize small JSON documents (one per line)
+    let small_text: str = std.sys.Fs.read_text(small_path)?
+    let small_count: u64 = 0
+    let small_bytes_in: u64 = 0
+    let small_errors: u64 = 0
+    let small_reserialized_bytes: u64 = 0
+    for line in std.text.split(small_text, "\n") {
+        if line.len() == 0 { continue }
+        let ev: Event = std.json.decode<Event>(line)?
+        small_count = small_count + 1
+        small_bytes_in = small_bytes_in + ev.bytes_in
+        if ev.status >= 500 {
+            small_errors = small_errors + 1
+        }
+        let s: str = std.json.encode(ev)
+        small_reserialized_bytes = small_reserialized_bytes + s.len()
+    }
+
+    let out: str = "large_count=${large_count} large_bytes_in=${large_bytes_in} large_bytes_out=${large_bytes_out} large_latency_us=${large_latency_us} large_errors=${large_errors} large_score_q=${large_score_q} large_reserialized_bytes=${large_reserialized_bytes} small_count=${small_count} small_bytes_in=${small_bytes_in} small_errors=${small_errors} small_reserialized_bytes=${small_reserialized_bytes}\n"
+    std.sys.Stdio.write_out(out)?
+}

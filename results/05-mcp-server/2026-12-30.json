@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "test": "05-mcp-server",
+  "date": "2026-12-30",
+  "timestamp_utc": "2026-12-30T15:56:14.155620+00:00",
+  "machine": {
+    "host": "lab-hp",
+    "os": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+    "kernel": "7.0.0-48-generic",
+    "arch": "x86_64",
+    "cpu_model": "Intel(R) Xeon(R) CPU E5-2623 v3 @ 3.00GHz",
+    "threads": 16,
+    "numa_nodes": 2,
+    "ram_gib": 92.3,
+    "git_commit": "5c19e72"
+  },
+  "toolchains": {
+    "blood": "blood 0.0.28 (#de7e0ab5, store vintage #b6a0044a)",
+    "clang": "clang version 23.1.7 (https://github.com/conda-forge/clangdev-feedstock cd9c8ad0adf2df63cc4dc1af6b42442fb303bcb6)",
+    "gcc": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+    "rustc": "rustc 1.94.1 (e408947bf 2026-03-25)",
+    "go": "go version go1.27.5 linux/amd64",
+    "hyperfine": "hyperfine 2.0.0",
+    "node": "v26.8.1",
+    "blood-browser": "blood-browser 0.1.13"
+  },
+  "protocol_version": "2025-06-18",
+  "calls": 10000,
+  "entries": [
+    {
+      "name": "Blood (pkg/mcp)",
+      "flags": "BLOOD_CPU=x86-64-v3 blood build --release --lto=thin",
+      "verified": true,
+      "cold_start": {
+        "median_s": 0.0011070059845224023,
+        "mean_s": 0.0011712737750106802,
+        "stddev_s": 0.0003263654170731785,
+        "min_s": 0.0007691270438954234,
+        "max_s": 0.0020225330372340977,
+        "runs": 30,
+        "warmup": 3
+      },
+      "throughput": {
+        "calls": 10000,
+        "elapsed_s": 0.424,
+        "calls_per_sec": 23586.5
+      },
+      "peak_rss_kb": 2388,
+      "binary": {
+        "unstripped_bytes": 627552,
+        "stripped_bytes": 627288
+      },
+      "loc": 76
+    },
+    {
+      "name": "Rust (rmcp 3.17)",
+      "flags": "cargo build --release (RUSTFLAGS=-C target-cpu=x86-64-v3, lto=thin, cgu=1, panic=abort)",
+      "verified": true,
+      "cold_start": {
+        "median_s": 0.002963714039651677,
+        "mean_s": 0.003029347440072646,
+        "stddev_s": 0.00028355562280371193,
+        "min_s": 0.0024911410291679204,
+        "max_s": 0.003622816991992295,
+        "runs": 30,
+        "warmup": 3
+      },
+      "throughput": {
+        "calls": 10000,
+        "elapsed_s": 1.6214,
+        "calls_per_sec": 6167.5
+      },
+      "peak_rss_kb": 5360,
+      "binary": {
+        "unstripped_bytes": 2819152,
+        "stripped_bytes": 2395392
+      },
+      "loc": 57
+    },
+    {
+      "name": "Go (mcp-go 1.10)",
+      "flags": "go build -ldflags='-s -w'",
+      "verified": true,
+      "cold_start": {
+        "median_s": 0.011523709050379694,
+        "mean_s": 0.01204971833115754,
+        "stddev_s": 0.0017559444685471763,
+        "min_s": 0.010090419033076614,
+        "max_s": 0.017503976996522397,
+        "runs": 30,
+        "warmup": 3
+      },
+      "throughput": {
+        "calls": 10000,
+        "elapsed_s": 1.9994,
+        "calls_per_sec": 5001.5
+      },
+      "peak_rss_kb": 15580,
+      "binary": {
+        "unstripped_bytes": 6881543,
+        "stripped_bytes": 6881184
+      },
+      "loc": 61
+    },
+    {
+      "name": "TypeScript (@modelcontextprotocol/sdk, Node 26)",
+      "flags": "node server.ts (Node 26 native TypeScript strip-types)",
+      "verified": true,
+      "cold_start": {
+        "median_s": 0.2988733260135632,
+        "mean_s": 0.3037808644080845,
+        "stddev_s": 0.017101526202135776,
+        "min_s": 0.27517619100399315,
+        "max_s": 0.3410751110059209,
+        "runs": 30,
+        "warmup": 3
+      },
+      "throughput": {
+        "calls": 10000,
+        "elapsed_s": 2.5086,
+        "calls_per_sec": 3986.3
+      },
+      "peak_rss_kb": 182340,
+      "binary": {
+        "unstripped_bytes": 15059480,
+        "stripped_bytes": 15059480,
+        "note": "node_modules + server.ts (excludes Node 26 runtime binary)"
+      },
+      "loc": 37
+    }
+  ],
+  "notes": "All 4 servers expose the identical 3 tools (add, echo, word_count) over stdio using MCP protocol 2025-06-18. Cold start is median of 30 spawns (3 warmups) from process spawn through initialize + notifications/initialized + tools/list response. Throughput is 10,000 sequential verified tool calls (every response checked for exact match) driven by one shared Python driver (driver.py); peak RSS is kernel VmHWM from /proc/<pid>/status at the end of the 10k-call session. TypeScript install size reports node_modules + server.ts and excludes the Node 26 runtime binary itself."
+}

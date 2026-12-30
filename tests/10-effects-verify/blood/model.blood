@@ -1,0 +1,162 @@
+namespace effects_verify.model
+
+/// Concurrent worker-sleep / producer-wakeup protocol (2 workers, bounded queue cap 3).
+/// Worker phase: 0 = running, 1 = saw_empty (unlocked), 2 = asleep, 3 = holding_lock.
+@derive(Eq, Ord, Hash, Copy)
+pub struct WakeState {
+    pub w0: u8,
+    pub w1: u8,
+    pub queue: u8,
+    pub lock_held: u8,
+    pub pending_items: u8,
+}
+
+@derive(Eq, Ord, Hash, Copy)
+pub enum WakeAct {
+    CheckEmpty { who: u8 },
+    Sleep { who: u8 },
+    Consume { who: u8 },
+    Lock { who: u8 },
+    SleepUnderLock { who: u8 },
+    ProduceAndWake,
+}
+
+pub fn act_name(a: WakeAct) -> str {
+    match a {
+        WakeAct.CheckEmpty { who } => "worker${who}.check_empty",
+        WakeAct.Sleep { who } => "worker${who}.sleep",
+        WakeAct.Consume { who } => "worker${who}.consume",
+        WakeAct.Lock { who } => "worker${who}.lock",
+        WakeAct.SleepUnderLock { who } => "worker${who}.sleep_under_lock",
+        WakeAct.ProduceAndWake => "producer.push_and_wake",
+    }
+}
+
+priv fn get_w(s: WakeState, who: u8) -> u8 { if who == 0 { s.w0 } else { s.w1 } }
+priv fn set_w(s: WakeState, who: u8, v: u8) -> WakeState {
+    if who == 0 { WakeState { w0: v, ..s } } else { WakeState { w1: v, ..s } }
+}
+
+@derive(Copy)
+pub struct BrokenWakeupModel { pub max_items: u8 }
+
+@derive(Copy)
+pub struct FixedWakeupModel { pub max_items: u8 }
+
+impl verify.Named<WakeAct> for BrokenWakeupModel {
+    fn action_name(_m: Self, a: WakeAct) -> str { act_name(a) }
+}
+
+impl verify.Named<WakeAct> for FixedWakeupModel {
+    fn action_name(_m: Self, a: WakeAct) -> str { act_name(a) }
+}
+
+priv fn check_no_lost_wakeup(s: WakeState, mut broken: Vec<verify.FailureId>) {
+    if s.queue > 0 && s.w0 == 2 && s.w1 == 2 {
+        broken.push(verify.FailureId.invariant("scheduler", verify.FailureKind.Custom("lost-wakeup")))
+    }
+}
+
+impl verify.Model<WakeState, WakeAct> for BrokenWakeupModel {
+    fn init(m: Self, mut out: Vec<WakeState>) {
+        out.push(WakeState { w0: 0, w1: 0, queue: 0, lock_held: 0, pending_items: m.max_items })
+    }
+    fn actions(_m: Self, s: WakeState, mut out: Vec<WakeAct>) {
+        for who: u8 in 0..2 {
+            let ph: u8 = get_w(s, who)
+            if ph == 0 && s.queue == 0 { out.push(WakeAct.CheckEmpty { who }) }
+            if ph == 0 && s.queue > 0 { out.push(WakeAct.Consume { who }) }
+            if ph == 1 { out.push(WakeAct.Sleep { who }) }
+        }
+        if s.pending_items > 0 && s.queue < 3 {
+            out.push(WakeAct.ProduceAndWake)
+        }
+    }
+    fn step(_m: Self, s: WakeState, a: WakeAct) -> Option<WakeState> {
+        match a {
+            WakeAct.CheckEmpty { who } => {
+                if get_w(s, who) == 0 && s.queue == 0 { .Some(set_w(s, who, 1)) } else { .None }
+            },
+            WakeAct.Sleep { who } => {
+                if get_w(s, who) == 1 { .Some(set_w(s, who, 2)) } else { .None }
+            },
+            WakeAct.Consume { who } => {
+                if get_w(s, who) == 0 && s.queue > 0 {
+                    .Some(WakeState { queue: s.queue - 1, ..s })
+                } else { .None }
+            },
+            WakeAct.ProduceAndWake => {
+                if s.pending_items > 0 && s.queue < 3 {
+                    let nw0: u8 = if s.w0 == 2 { 0 } else { s.w0 }
+                    let nw1: u8 = if s.w1 == 2 { 0 } else { s.w1 }
+                    .Some(WakeState { w0: nw0, w1: nw1, queue: s.queue + 1, pending_items: s.pending_items - 1, ..s })
+                } else { .None }
+            },
+            _ => .None,
+        }
+    }
+    fn check(_m: Self, s: WakeState, mut broken: Vec<verify.FailureId>) {
+        check_no_lost_wakeup(s, mut broken)
+    }
+}
+
+impl verify.Model<WakeState, WakeAct> for FixedWakeupModel {
+    fn init(m: Self, mut out: Vec<WakeState>) {
+        out.push(WakeState { w0: 0, w1: 0, queue: 0, lock_held: 0, pending_items: m.max_items })
+    }
+    fn actions(_m: Self, s: WakeState, mut out: Vec<WakeAct>) {
+        for who: u8 in 0..2 {
+            let ph: u8 = get_w(s, who)
+            if ph == 0 && s.lock_held == 0 { out.push(WakeAct.Lock { who }) }
+            if ph == 3 && s.lock_held == who + 1 && s.queue == 0 { out.push(WakeAct.SleepUnderLock { who }) }
+            if ph == 3 && s.lock_held == who + 1 && s.queue > 0 { out.push(WakeAct.Consume { who }) }
+        }
+        if s.lock_held == 0 && s.pending_items > 0 && s.queue < 3 {
+            out.push(WakeAct.ProduceAndWake)
+        }
+    }
+    fn step(_m: Self, s: WakeState, a: WakeAct) -> Option<WakeState> {
+        match a {
+            WakeAct.Lock { who } => {
+                if get_w(s, who) == 0 && s.lock_held == 0 {
+                    let s2: WakeState = set_w(s, who, 3)
+                    .Some(WakeState { lock_held: who + 1, ..s2 })
+                } else { .None }
+            },
+            WakeAct.SleepUnderLock { who } => {
+                if get_w(s, who) == 3 && s.lock_held == who + 1 && s.queue == 0 {
+                    let s2: WakeState = set_w(s, who, 2)
+                    .Some(WakeState { lock_held: 0, ..s2 })
+                } else { .None }
+            },
+            WakeAct.Consume { who } => {
+                if get_w(s, who) == 3 && s.lock_held == who + 1 && s.queue > 0 {
+                    let s2: WakeState = set_w(s, who, 0)
+                    .Some(WakeState { queue: s.queue - 1, lock_held: 0, ..s2 })
+                } else { .None }
+            },
+            WakeAct.ProduceAndWake => {
+                if s.lock_held == 0 && s.pending_items > 0 && s.queue < 3 {
+                    let nw0: u8 = if s.w0 == 2 { 0 } else { s.w0 }
+                    let nw1: u8 = if s.w1 == 2 { 0 } else { s.w1 }
+                    .Some(WakeState { w0: nw0, w1: nw1, queue: s.queue + 1, pending_items: s.pending_items - 1, ..s })
+                } else { .None }
+            },
+            _ => .None,
+        }
+    }
+    fn check(_m: Self, s: WakeState, mut broken: Vec<verify.FailureId>) {
+        check_no_lost_wakeup(s, mut broken)
+    }
+}
+
+impl verify.Symmetric<WakeState> for FixedWakeupModel {
+    fn canonical(_m: Self, s: WakeState) -> WakeState {
+        if s.w0 <= s.w1 {
+            s
+        } else {
+            let nl: u8 = if s.lock_held == 1 { 2 } else if s.lock_held == 2 { 1 } else { s.lock_held }
+            WakeState { w0: s.w1, w1: s.w0, lock_held: nl, ..s }
+        }
+    }
+}

@@ -19,3 +19,14 @@ Driven by a single shared Go binary (`loadgen/`) running both the fake SSE upstr
 ```sh
 ./tests/04-stream-proxy/run.sh
 ```
+
+## Test 4b: Concurrency sweep
+
+Same workload and verification as above, at 64, 128, 256, 512, 1,024 and 2,048 streams, with 5 runs per language per level and rotating order (about 46 minutes).
+
+```sh
+flock .bench.lock ./tests/04-stream-proxy/sweep.sh
+python3 harness/render_sweep.py   # requires matplotlib
+```
+
+Set `LEVELS`, `REPS`, `LANGS`, `WORKERS`, `LABEL` and `OUT` to run a subset. The sweep writes separate `results/04-stream-proxy/sweep_<date>*` files and does not overwrite the primary test 4 receipt.

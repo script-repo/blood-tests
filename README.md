@@ -26,6 +26,7 @@ All 10 tests measured on 2026-12-30 with Blood 0.0.28 (test 8 uses Blood 0.0.25,
 | 2 | Hello world & cold start | 96.6 KiB stripped vs 334.8 KiB (Rust); 0.97 ms start vs 0.56 ms (static C) |
 | 3 | JSON parse & re-serialize | 537.9 ms vs 741.9 ms (Rust serde_json); 180.4 MiB vs 302.6 MiB |
 | 4 | 1,024-stream SSE proxy | 11.5 MiB vs 30.5 MiB (Rust); 16.94 s vs 21.68 s CPU; p99 23.47 ms vs 1.51 ms (Go), slower tail |
+| 4b | [Proxy concurrency sweep, 64–2,048 streams](#test-4b-concurrency-sweep) | Blood p99 2.98 ms at 64 streams, 26.79 ms at 2,048 vs 2.23 ms (Go); lowest median memory at 6/6 levels; measured on a shared host |
 | 5 | MCP server over stdio | 1.11 ms cold start, 23,586 calls/s, 2.3 MiB vs 2.96 ms, 6,168 calls/s, 5.2 MiB (Rust rmcp) |
 | 6 | Headless browser crawl, 250 pages | 24.9 s vs 59.5 s; 115 MiB vs 864 MiB (Chromium) |
 | 7 | HTML/CSS to video, 10 s 1080p30 | 4.75 s vs 84.7 s (Remotion) |
@@ -173,6 +174,95 @@ Counterexample trace: `worker0.check_empty -> worker1.check_empty -> producer.pu
 _Showcase test (not a speed race). Part A compares the same file-backed sliding-window quota checker tested against an in-memory FS and fixed clock: Blood uses built-in needs/provide with std.sys.MemFs and std.sys.Clock.Fixed (0 LOC of mocking/DI scaffolding), while Go, Rust, and C require explicit interfaces/traits/vtables, real adapters, and fake implementations (marked with // SCAFFOLD:BEGIN..END). Part B uses Blood's first-party pkg/verify model checker to catch a planted lost-wakeup concurrency bug with a 5-step counterexample and exhaustively prove the fixed mutex-guarded protocol (plus symmetry folding). Comparable external tools in other ecosystems include Loom (Rust) and TLA+._
 <!-- results:end -->
 
+<!-- sweep4b:begin -->
+## Test 4b: Concurrency sweep
+
+_Measured 2026-12-30, starting 15:57 ET, on `lab-hp` · Blood `blood 0.0.28 (#de7e0ab5, store vintage #b6a0044a)`_
+
+Repeats test 4 with 64, 128, 256, 512, 1,024 and 2,048 concurrent streams. Each stream still sends 300 tokens at 100 ms intervals, every proxy uses 4 worker threads, and the warmup and verification are the same. Each language ran 5 times per level; the three languages ran back to back at each level, and their order rotated each cycle.
+
+**Host conditions:** The main sweep ran on a shared, busy host. Unrelated workloads, including a local model server, used CPU during the early cycles, and the host became quieter later. The 1-minute load average recorded immediately before and after the runs ranged from **4.41 to 32.25** on 16 hardware threads. Load average also includes the benchmark itself.
+
+### Measured
+
+Medians across verified runs. Latency is per token, from the upstream creating it to the client receiving it. The Max column is the median of each run's maximum latency. Peak RSS is VmHWM; CPU time is utime + stime during the timed run.
+
+| Streams | Proxy | Workers | p50 (ms) | p95 (ms) | p99 (ms) | p99 min–max (ms) | Max (ms) | CPU (s) | Peak RSS (MiB) | Verified runs |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|:---:|
+| 64 | Blood | 4 | 0.818 | 2.128 | 2.976 | 2.748–5.660 | 10.823 | 1.36 | 4.8 | 5/5 |
+| 64 | Rust | 4 | 0.440 | 1.112 | 1.872 | 1.478–4.928 | 12.412 | 1.60 | 5.5 | 5/5 |
+| 64 | Go | 4 | 0.405 | 1.119 | 1.710 | 1.034–4.015 | 13.575 | 2.13 | 14.4 | 5/5 |
+| 128 | Blood | 4 | 0.708 | 1.694 | 2.763 | 2.148–4.904 | 11.681 | 2.71 | 5.2 | 5/5 |
+| 128 | Rust | 4 | 0.547 | 1.623 | 2.530 | 1.680–5.167 | 14.234 | 2.92 | 7.2 | 5/5 |
+| 128 | Go | 4 | 0.457 | 1.633 | 3.889 | 1.181–4.566 | 11.581 | 3.69 | 18.4 | 5/5 |
+| 256 | Blood | 4 | 0.819 | 3.096 | 5.500 | 1.724–7.496 | 25.891 | 5.61 | 6.1 | 5/5 |
+| 256 | Rust | 4 | 0.524 | 1.854 | 2.941 | 1.929–5.249 | 13.182 | 5.85 | 10.6 | 5/5 |
+| 256 | Go | 4 | 0.422 | 1.745 | 3.214 | 1.077–4.541 | 18.927 | 8.09 | 26.0 | 5/5 |
+| 512 | Blood | 4 | 1.126 | 4.378 | 7.322 | 2.564–9.074 | 27.533 | 9.41 | 8.0 | 5/5 |
+| 512 | Rust | 4 | 0.849 | 3.164 | 5.136 | 1.803–5.830 | 22.141 | 7.28 | 17.1 | 5/5 |
+| 512 | Go | 4 | 0.505 | 2.399 | 4.456 | 1.455–5.603 | 22.303 | 12.68 | 40.9 | 5/5 |
+| 1,024 | Blood | 4 | 0.992 | 2.660 | 4.187 | 2.867–13.057 | 19.712 | 16.28 | 11.4 | 5/5 |
+| 1,024 | Rust | 4 | 0.430 | 1.275 | 2.016 | 1.884–8.212 | 22.165 | 19.98 | 30.4 | 5/5 |
+| 1,024 | Go | 4 | 0.442 | 1.645 | 3.924 | 1.474–6.600 | 28.305 | 24.49 | 71.6 | 5/5 |
+| 2,048 | Blood | 4 | 1.856 | 12.363 | 26.790 | 13.012–140.036 | 41.908 | 27.13 | 20.2 | 5/5 |
+| 2,048 | Rust | 4 | 0.396 | 1.177 | 2.344 | 1.805–15.580 | 18.027 | 29.75 | 57.1 | 5/5 |
+| 2,048 | Go | 4 | 0.375 | 1.173 | 2.234 | 1.688–14.641 | 22.019 | 35.88 | 131.8 | 5/5 |
+
+![p99 latency, CPU time and peak RSS versus concurrent streams](results/04-stream-proxy/sweep_2026-12-30.png)
+
+90/90 runs passed verification (all streams open concurrently, every token present and in order). The open-file soft limit was 524,288.
+
+#### 2,048 streams by round
+
+Each cell shows p99 latency and the 1-minute load average before → after that run.
+
+| Round | Blood p99 (ms), load | Rust p99 (ms), load | Go p99 (ms), load |
+|---:|---:|---:|---:|
+| 1 | 140.036 (14.46 → 14.62) | 10.737 (14.62 → 16.41) | 14.587 (16.41 → 22.08) |
+| 2 | 82.299 (32.25 → 26.68) | 15.580 (24.49 → 27.12) | 14.641 (27.12 → 32.25) |
+| 3 | 26.790 (14.34 → 13.08) | 2.344 (13.08 → 14.58) | 2.234 (16.74 → 14.34) |
+| 4 | 17.180 (9.41 → 8.68) | 1.860 (8.68 → 10.86) | 1.708 (10.39 → 9.48) |
+| 5 | 13.012 (9.06 → 8.23) | 1.805 (6.94 → 9.03) | 1.688 (9.03 → 9.06) |
+
+#### Supplementary low-load run (2,048 streams)
+
+Three additional interleaved runs per language after the main sweep, with 4 workers each. The 1-minute load average across these runs was 6.34–10.88. Not included in the main medians or the chart.
+
+| Streams | Proxy | Workers | p50 (ms) | p95 (ms) | p99 (ms) | p99 min–max (ms) | Max (ms) | CPU (s) | Peak RSS (MiB) | Verified runs |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|:---:|
+| 2,048 | Blood | 4 | 1.957 | 9.536 | 24.465 | 12.643–34.861 | 42.010 | 26.80 | 20.1 | 3/3 |
+| 2,048 | Rust | 4 | 0.374 | 1.038 | 1.882 | 1.830–2.464 | 14.607 | 30.92 | 57.0 | 3/3 |
+| 2,048 | Go | 4 | 0.354 | 0.983 | 1.637 | 1.632–1.994 | 22.545 | 37.23 | 131.3 | 3/3 |
+
+Individual runs:
+
+| Round | Blood p99 (ms), load | Rust p99 (ms), load | Go p99 (ms), load |
+|---:|---:|---:|---:|
+| 1 | 34.861 (6.34 → 6.58) | 1.830 (6.58 → 7.74) | 1.994 (7.74 → 8.04) |
+| 2 | 24.465 (10.80 → 9.93) | 2.464 (8.04 → 7.85) | 1.637 (7.70 → 10.80) |
+| 3 | 12.643 (10.17 → 10.88) | 1.882 (10.41 → 8.80) | 1.632 (9.93 → 10.17) |
+
+#### Diagnostic only: Blood with 8 workers (2,048 streams)
+
+This is not part of the fair comparison, because the main comparison uses 4 workers. Blood ran 3 times with 8 workers; the 1-minute load average was 7.75–8.80.
+
+| Streams | Proxy | Workers | p50 (ms) | p95 (ms) | p99 (ms) | p99 min–max (ms) | Max (ms) | CPU (s) | Peak RSS (MiB) | Verified runs |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|:---:|
+| 2,048 | Blood | 8 | 1.730 | 7.014 | 12.682 | 10.692–14.603 | 26.604 | 26.70 | 20.1 | 3/3 |
+
+### Interpretation
+
+- **First rise:** Blood's median p99 at 64 streams was 2.976 ms. The first level where it exceeded twice that value was **512 streams** (7.322 ms, 2.46×). Lowest median CPU: Rust; lowest median memory: Blood (Blood 9.41 s CPU / 8.0 MiB, Rust 7.28 s CPU / 17.1 MiB, Go 12.68 s CPU / 40.9 MiB). Blood's p99 at 1,024 streams was lower (4.187 ms), so the rise was not monotonic.
+- **Clear separation:** The first level where Blood's median p99 was more than twice both Rust's and Go's was **2,048 streams**: 26.790 ms versus 2.344 ms (Rust) and 2.234 ms (Go). Lowest median CPU: Blood; lowest median memory: Blood (Blood 27.13 s CPU / 20.2 MiB, Rust 29.75 s CPU / 57.1 MiB, Go 35.88 s CPU / 131.8 MiB).
+- **Resources:** Blood had the lowest median peak RSS at 6 of 6 levels and the lowest median CPU time at 5 of 6 levels (exception: 512 streams).
+- **Variation:** Lower CPU and memory use did not give Blood the lowest tail latency at 2,048 streams. This sweep did not reproduce the original single-run result at 1,024 streams (Blood p99 23.472 ms); the new median there was 4.187 ms. Blood's p99 at 2,048 streams dropped in each successive round, while recorded load did not drop steadily, so recorded load average alone does not explain the variation.
+- **Low-load check:** In the supplementary run, median p99 at 2,048 streams was 24.465 ms for Blood, 1.882 ms for Rust and 1.637 ms for Go.
+- **Worker diagnostic:** Blood with 8 workers had a median p99 of 12.682 ms at 2,048 streams, versus 24.465 ms with 4 workers in the supplementary low-load run. However, the last 4-worker run immediately before the diagnostic was similar, and the diagnostic was not interleaved with 4-worker runs, so it does not establish that worker count causes the tail.
+- The Blood proxy is upstream `examples/llm-gateway`; these measurements describe that implementation and do not establish that the behavior is inherent to the Blood language.
+
+Data: [combined JSON](results/04-stream-proxy/sweep_2026-12-30.json), [per-run CSV](results/04-stream-proxy/sweep_2026-12-30.csv), [raw JSONL](results/04-stream-proxy/sweep_2026-12-30.jsonl), [low-load CSV](results/04-stream-proxy/sweep_2026-12-30_low_load.csv), [diagnostic CSV](results/04-stream-proxy/sweep_2026-12-30_diagnostic_blood8.csv).
+<!-- sweep4b:end -->
+
 ## Fairness Rules
 
 1. **Same hardware, same run window:** All implementations in a test run back-to-back on the same machine under the same OS and kernel.
@@ -198,6 +288,10 @@ Each test is self-contained under `tests/<id>-<name>/` with its own `README.md` 
 
 # Test 4: 1,024-Stream Concurrent SSE Proxy
 ./tests/04-stream-proxy/run.sh
+
+# Test 4b: SSE proxy concurrency sweep (90 runs, about 46 minutes)
+./tests/04-stream-proxy/sweep.sh
+python3 harness/render_sweep.py
 
 # Test 5: Tiny MCP Server over stdio
 ./tests/05-mcp-server/run.sh
@@ -230,6 +324,7 @@ All 10 tests are implemented and measured; see [Measured Results](#measured-resu
 | 2 | **Hello World & Cold Start** | Blood vs C (dyn/static), Rust, Go | Implemented (`tests/02-hello-coldstart`) |
 | 3 | **JSON Parse & Serialize** | Blood vs C (yyjson), Rust (serde_json), Go | Implemented (`tests/03-json`) |
 | 4 | **1,024-Stream Concurrent Proxy** | Blood vs Rust (tokio+hyper), Go (net/http) | Implemented (`tests/04-stream-proxy`) |
+| 4b | **SSE Proxy Concurrency Sweep** | Blood vs Rust, Go | Implemented (`tests/04-stream-proxy/sweep.sh`) |
 | 5 | **Tiny MCP Server** | Blood vs Rust (rmcp), Go (mcp-go), TypeScript (Node) | Implemented (`tests/05-mcp-server`) |
 | 6 | **Headless Browser Crawl** | blood-browser vs Headless Chromium | Implemented (`tests/06-headless-browser`) |
 | 7 | **HTML to Video** | bloodmotion vs Remotion (Chromium) | Implemented (`tests/07-html-to-video`) |

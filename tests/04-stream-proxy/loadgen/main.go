@@ -85,17 +85,18 @@ func runUpstream(addr string) {
 }
 
 type Result struct {
-	Streams       int     `json:"streams"`
-	PassedStreams int     `json:"passed_streams"`
-	PeakOpen      int64   `json:"peak_open"`
-	TotalTokens   int64   `json:"total_tokens"`
-	ExpectedTokens int64  `json:"expected_tokens"`
-	ElapsedS      float64 `json:"elapsed_s"`
-	LatencyP50Ms  float64 `json:"latency_p50_ms"`
-	LatencyP99Ms  float64 `json:"latency_p99_ms"`
-	LatencyMaxMs  float64 `json:"latency_max_ms"`
-	Verified      bool    `json:"verified"`
-	FirstError    string  `json:"first_error,omitempty"`
+	Streams        int     `json:"streams"`
+	PassedStreams  int     `json:"passed_streams"`
+	PeakOpen       int64   `json:"peak_open"`
+	TotalTokens    int64   `json:"total_tokens"`
+	ExpectedTokens int64   `json:"expected_tokens"`
+	ElapsedS       float64 `json:"elapsed_s"`
+	LatencyP50Ms   float64 `json:"latency_p50_ms"`
+	LatencyP95Ms   float64 `json:"latency_p95_ms"`
+	LatencyP99Ms   float64 `json:"latency_p99_ms"`
+	LatencyMaxMs   float64 `json:"latency_max_ms"`
+	Verified       bool    `json:"verified"`
+	FirstError     string  `json:"first_error,omitempty"`
 }
 
 func runClient(proxyURL string, streams, chunks, intervalMs, rampWindow int) {
@@ -227,6 +228,7 @@ func runClient(proxyURL string, streams, chunks, intervalMs, rampWindow int) {
 		ExpectedTokens: expTok,
 		ElapsedS:       elapsed,
 		LatencyP50Ms:   pct(0.50),
+		LatencyP95Ms:   pct(0.95),
 		LatencyP99Ms:   pct(0.99),
 		LatencyMaxMs:   pct(1.0),
 		Verified:       passed == streams && totalTokens.Load() == expTok && peakOpen.Load() == int64(streams),

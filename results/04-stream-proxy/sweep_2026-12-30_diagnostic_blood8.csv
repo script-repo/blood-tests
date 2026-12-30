@@ -1,0 +1,4 @@
+label,seq,cycle,position,lang,streams,chunks,interval_ms,workers,ok,verified,passed_streams,peak_open,total_tokens,expected_tokens,elapsed_s,latency_p50_ms,latency_p95_ms,latency_p99_ms,latency_max_ms,cpu_s,peak_rss_kb,loadavg_1m_before,started_local,error
+diagnostic-blood-8-workers,1,1,1,blood,2048,300,100,8,True,True,2048,2048,614400,614400,30.53,1.87,8.303,14.603,28.66,27.09,20736,8.79833984375,2026-12-30T16:49:41-0500,
+diagnostic-blood-8-workers,2,2,1,blood,2048,300,100,8,True,True,2048,2048,614400,614400,30.467,1.683,7.014,12.682,25.014,26.7,20552,7.7861328125,2026-12-30T16:50:12-0500,
+diagnostic-blood-8-workers,3,3,1,blood,2048,300,100,8,True,True,2048,2048,614400,614400,30.522,1.73,5.827,10.692,26.604,26.61,20636,7.9599609375,2026-12-30T16:50:44-0500,

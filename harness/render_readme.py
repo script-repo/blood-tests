@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Regenerate the Measured Results section of README.md from results/*/*.json."""
 import json
+import re
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -9,7 +10,8 @@ README_PATH = REPO_ROOT / "README.md"
 
 
 def latest_json(test_dir: Path):
-    files = sorted(test_dir.glob("*.json"))
+    # Only the primary dated receipts; sweep summaries are stored alongside them.
+    files = sorted(f for f in test_dir.glob("*.json") if re.fullmatch(r"\d{4}-\d{2}-\d{2}\.json", f.name))
     return json.loads(files[-1].read_text()) if files else None
 
 

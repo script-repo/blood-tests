@@ -32,3 +32,4 @@ __pycache__/
 **/node_modules/
 !tests/07-html-to-video/samples/*.png
 !tests/09-html-to-pdf/samples/*.png
+!results/04-stream-proxy/sweep_*.png

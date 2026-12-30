@@ -16,6 +16,23 @@ Reproducible benchmarks ("blood tests") comparing the [Blood](https://github.com
 - **RAM:** 92 GiB
 - **GPU:** NVIDIA RTX 3060 Ti
 
+## At a Glance
+
+All 10 tests measured on 2026-12-30 with Blood 0.0.28 (test 8 uses Blood 0.0.25, which llama.blood is pinned to). Full tables, methods and caveats are in [Measured Results](#measured-results).
+
+| # | Test | Headline (Blood vs best baseline) |
+|---:|---|---|
+| 1 | 1BRC, 1B rows | 1.991 s vs 2.437 s (Rust); 548 MiB vs ~13.2 GiB RSS (windowed reads vs whole-file mmap) |
+| 2 | Hello world & cold start | 96.6 KiB stripped vs 334.8 KiB (Rust); 0.97 ms start vs 0.56 ms (static C) |
+| 3 | JSON parse & re-serialize | 537.9 ms vs 741.9 ms (Rust serde_json); 180.4 MiB vs 302.6 MiB |
+| 4 | 1,024-stream SSE proxy | 11.5 MiB vs 30.5 MiB (Rust); 16.94 s vs 21.68 s CPU; p99 23.47 ms vs 1.51 ms (Go), slower tail |
+| 5 | MCP server over stdio | 1.11 ms cold start, 23,586 calls/s, 2.3 MiB vs 2.96 ms, 6,168 calls/s, 5.2 MiB (Rust rmcp) |
+| 6 | Headless browser crawl, 250 pages | 24.9 s vs 59.5 s; 115 MiB vs 864 MiB (Chromium) |
+| 7 | HTML/CSS to video, 10 s 1080p30 | 4.75 s vs 84.7 s (Remotion) |
+| 8 | Local LLM inference, Qwen3-4B | slower: 2,187 vs 4,268 tok/s prefill, 80.9 vs 100.7 tok/s decode; 3.11 MiB binary vs 1.1 GiB with CUDA libs; 6.05x wall speedup in 8-agent shared-prefix mode |
+| 9 | HTML/CSS to PDF, 30 docs | 283.9 ms vs 4.518 s; 5.7 MiB vs 1,345 MiB (Chromium) |
+| 10 | Effects & model checking | 0 LOC mocking scaffold vs 41-62; planted lost-wakeup bug caught in 34 µs, fix proved over 67 states |
+
 ## Measured Results
 
 <!-- results:begin -->
@@ -176,14 +193,36 @@ Each test is self-contained under `tests/<id>-<name>/` with its own `README.md` 
 # Test 2: Hello World & Cold Start
 ./tests/02-hello-coldstart/run.sh
 
+# Test 3: JSON Parse, Aggregate & Re-Serialize
+./tests/03-json/run.sh
+
+# Test 4: 1,024-Stream Concurrent SSE Proxy
+./tests/04-stream-proxy/run.sh
+
+# Test 5: Tiny MCP Server over stdio
+./tests/05-mcp-server/run.sh
+
 # Test 6: Headless Browser (blood-browser vs Playwright Chromium)
 ./tests/06-headless-browser/run.sh
+
+# Test 7: HTML/CSS Motion to Video (bloodmotion vs Remotion)
+./tests/07-html-to-video/run.sh
+
+# Test 8: Local LLM Inference (llama.blood vs llama.cpp, needs an NVIDIA GPU)
+./tests/08-local-llm-inference/run.sh
+
+# Test 9: HTML/CSS to PDF (bloodpdf vs Headless Chromium)
+./tests/09-html-to-pdf/run.sh
+
+# Test 10: Effect-Swapped Testing & Model Checking
+./tests/10-effects-verify/run.sh
 
 # Regenerate README tables from JSON receipts
 python3 harness/render_readme.py
 ```
+## Test Suite (Top 10 Tests)
 
-## Roadmap (Top 10 Tests)
+All 10 tests are implemented and measured; see [Measured Results](#measured-results).
 
 | # | Test | Baselines | Status |
 |---:|---|---|---|
@@ -193,9 +232,9 @@ python3 harness/render_readme.py
 | 4 | **1,024-Stream Concurrent Proxy** | Blood vs Rust (tokio+hyper), Go (net/http) | Implemented (`tests/04-stream-proxy`) |
 | 5 | **Tiny MCP Server** | Blood vs Rust (rmcp), Go (mcp-go), TypeScript (Node) | Implemented (`tests/05-mcp-server`) |
 | 6 | **Headless Browser Crawl** | blood-browser vs Headless Chromium | Implemented (`tests/06-headless-browser`) |
-| 7 | **HTML to Video** | bloodmotion vs Remotion/Puppeteer | Planned |
-| 8 | **Local LLM Inference** | llama.blood vs llama.cpp | Planned |
-| 9 | **HTML to PDF** | bloodpdf vs Chrome Print-to-PDF | Planned |
+| 7 | **HTML to Video** | bloodmotion vs Remotion (Chromium) | Implemented (`tests/07-html-to-video`) |
+| 8 | **Local LLM Inference** | llama.blood vs llama.cpp | Implemented (`tests/08-local-llm-inference`) |
+| 9 | **HTML to PDF** | bloodpdf vs Headless Chromium (Playwright) | Implemented (`tests/09-html-to-pdf`) |
 | 10 | **Effect-Swapped & Model-Checked Code** | Blood showcase (MemFs, Clock.Fixed, pkg/verify) vs Go, Rust, C | Implemented (`tests/10-effects-verify`) |
 
 ## License
